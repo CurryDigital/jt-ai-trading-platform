@@ -29,35 +29,35 @@ const Donut = ({ items, total, defCcy, size = 104 }) => {
         acc += pct;
         return el;
       })}
-      <text x="52" y="50" textAnchor="middle" fill="#e2e8f0" fontSize="13" fontWeight="700"
+      <text x="52" y="50" textAnchor="middle" fill="#e2e8f0" fontSize="12" fontWeight="700"
         fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace">{fmtK(total)}</text>
-      <text x="52" y="63" textAnchor="middle" fill="rgba(148,163,184,0.8)" fontSize="8">gross MV</text>
+      <text x="52" y="62" textAnchor="middle" fill="rgba(148,163,184,0.8)" fontSize="8">gross MV</text>
     </svg>
   );
 };
 
+// One donut view: ring on top, compact legend underneath. Three of these sit
+// side-by-side in the Allocation box.
 const AllocSection = ({ title, tip, rows, total, defCcy, note }) => {
   if (!rows || rows.length === 0 || !total) return null;
   const top = rows.slice(0, 5);
   const restSum = rows.slice(5).reduce((s, r) => s + r.value, 0);
   const items = restSum > 0 ? [...top, { name: `Other · ${rows.length - 5} more`, value: restSum }] : top;
   return (
-    <div className="px-4 py-3 border-t border-white/[0.05] first:border-t-0">
-      <div className="text-[11px] uppercase tracking-wider text-slate-400 mb-2" title={tip}>{title}</div>
-      <div className="flex items-center gap-3.5">
-        <Donut items={items} total={total} defCcy={defCcy} />
-        <div className="flex-1 min-w-0 space-y-1">
-          {items.map((a, i) => (
-            <div key={a.name} className="flex items-center gap-2"
-              title={`${a.name}: ${fmtKCcy(a.value, defCcy)} (${(a.value / total * 100).toFixed(1)}%)`}>
-              <span className="w-2 h-2 rounded-sm flex-none" style={{ background: ALLOC_PALETTE[i % ALLOC_PALETTE.length] }} />
-              <span className="flex-1 min-w-0 text-[11px] leading-tight text-slate-300 truncate">{a.name}</span>
-              <span className="flex-none font-mono text-[11px] font-bold text-slate-200 w-[34px] text-right">{(a.value / total * 100).toFixed(0)}%</span>
-            </div>
-          ))}
-        </div>
+    <div className="min-w-0" title={tip}>
+      <div className="text-[10px] uppercase tracking-wider text-slate-400 mb-1.5 text-center">{title}</div>
+      <div className="flex justify-center"><Donut items={items} total={total} defCcy={defCcy} size={86} /></div>
+      <div className="mt-2 space-y-0.5">
+        {items.map((a, i) => (
+          <div key={a.name} className="flex items-center gap-1.5"
+            title={`${a.name}: ${fmtKCcy(a.value, defCcy)} (${(a.value / total * 100).toFixed(1)}%)`}>
+            <span className="w-1.5 h-1.5 rounded-sm flex-none" style={{ background: ALLOC_PALETTE[i % ALLOC_PALETTE.length] }} />
+            <span className="flex-1 min-w-0 text-[10px] leading-tight text-slate-300 truncate">{a.name}</span>
+            <span className="flex-none font-mono text-[10px] font-bold text-slate-200">{(a.value / total * 100).toFixed(0)}%</span>
+          </div>
+        ))}
       </div>
-      {note && <div className="mt-1.5 text-[10px] text-slate-500">{note}</div>}
+      {note && <div className="mt-1 text-[9px] text-slate-500 text-center">{note}</div>}
     </div>
   );
 };
@@ -71,11 +71,11 @@ export const AllocationPanel = ({ env, views, total, defCcy, mixed, notes = {}, 
       : !total ? <div className="px-4 py-3 text-[13px] text-slate-500">Book flat — no open market value.</div>
       : !views ? <div className="px-4 py-3 text-[13px] text-slate-500">Loading…</div>
       : (
-        <div>
-          <AllocSection title="By strategy" tip="Gross open market value share per strategy" rows={views.strategy} total={total} defCcy={defCcy} />
-          <AllocSection title="By market" tip="Gross open market value share per market" rows={views.market} total={total} defCcy={defCcy}
+        <div className="grid grid-cols-3 gap-3 px-3 py-3">
+          <AllocSection title="Strategy" tip="Gross open market value share per strategy" rows={views.strategy} total={total} defCcy={defCcy} />
+          <AllocSection title="Market" tip="Gross open market value share per market" rows={views.market} total={total} defCcy={defCcy}
             note={notes.market} />
-          <AllocSection title="By asset type" tip="Gross open market value share per asset type" rows={views.asset} total={total} defCcy={defCcy}
+          <AllocSection title="Asset type" tip="Gross open market value share per asset type" rows={views.asset} total={total} defCcy={defCcy}
             note={notes.asset} />
         </div>
       )

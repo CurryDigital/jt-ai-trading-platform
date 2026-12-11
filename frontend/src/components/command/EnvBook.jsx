@@ -320,9 +320,12 @@ export const EnvBook = ({ env, win = 'all', onWin, limits, stratNames, onDataAsO
         focalCl: winActive
           ? (winRealized != null ? pnlCl(winRealized) : 'text-slate-600')
           : (st?.cum_pnl != null ? pnlCl(st.cum_pnl) : 'text-slate-600'),
-        focalSub: winActive
-          ? (stratPnl ? `${stratPnl.total_closed ?? 0} closed in window` : null)
-          : (st ? `YTD ${st.ytd_pnl != null ? sK(st.ytd_pnl) : '—'} · ${st.closed_trades ?? 0} closed · WR ${st.win_rate ?? '—'}%` : null),
+        focalSub: null,
+        keyStats: [
+          { label: 'YTD · realized', tip: 'Realized P&L year to date (USD)', value: st?.ytd_pnl != null ? sK(st.ytd_pnl) : '—', valueCl: st?.ytd_pnl != null ? pnlCl(st.ytd_pnl) : 'text-slate-600' },
+          { label: winActive ? `Closed · ${WIN_LABEL[win]}` : 'Closed trades', tip: winActive ? `Closed trades in the ${WIN_LABEL[win]} window` : 'Closed trades, all time', value: winActive ? (stratPnl?.total_closed ?? '—') : (st?.closed_trades ?? '—') },
+          { label: 'Win rate', tip: 'Share of closed trades with positive P&L (all time)', value: st?.win_rate != null ? `${st.win_rate}%` : '—', valueCl: st?.win_rate != null ? (st.win_rate >= 50 ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-600' },
+        ],
         secondaries: [
           { label: 'Today · realized · USD', tip: "Realized P&L from today's exits (USD)", value: st?.today ? sK(st.today.pnl) : '—', valueCl: st?.today ? pnlCl(st.today.pnl) : 'text-slate-600', sub: st?.today ? `${st.today.trades} exit${st.today.trades === 1 ? '' : 's'}` : 'no exits today' },
           { label: 'Unrealized · open · USD', tip: isPaper ? 'Open P&L, paper book (consumption.account_summary)' : 'Sum of unrealized P&L over open SIM positions (USD)', value: unreal != null ? sK(unreal) : '—', valueCl: unreal != null ? pnlCl(unreal) : 'text-slate-600', sub: posRows ? `over ${posRows.length} open` : null },
@@ -510,16 +513,15 @@ export const EnvBook = ({ env, win = 'all', onWin, limits, stratNames, onDataAsO
 
   return (
     <>
-      {/* ROW 1 — BOOK OVERVIEW (5/4/3) — cells stretch to equal height; Panel fills via h-full */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        <div className="lg:col-span-5 min-w-0"><PerfPanel env={env} {...perfProps} /></div>
-        <div className="lg:col-span-4 min-w-0">
+      {/* ROW 1 — BOOK OVERVIEW (4.5/3/4.5) — cells stretch to equal height */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,4.5fr)_minmax(0,3fr)_minmax(0,4.5fr)] gap-4 items-stretch">
+        <div className="min-w-0"><PerfPanel env={env} {...perfProps} /></div>
+        <div className="min-w-0">
           <ExposurePanel env={env} stats={exposureStats}
             dd={ddMeta}
-            util={util}
             conc={bookGross && !bookGross.mixed && bookGross.gross ? { top1: bookGross.top1, top3: bookGross.top3, top1Name: bookGross.top1Name } : null} />
         </div>
-        <div className="lg:col-span-3 min-w-0">
+        <div className="min-w-0">
           <AllocationPanel env={env}
             views={isUat ? null : allocViews}
             total={isUat ? null : bookGross?.gross}

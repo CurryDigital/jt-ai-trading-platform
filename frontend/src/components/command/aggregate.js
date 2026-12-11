@@ -385,25 +385,25 @@ export async function fetchOpportunities() {
     if (!Array.isArray(rows)) continue;
     const buys = rows.filter(r => r.direction === 'BUY' && !r.exit_to_cash)
       .sort((a, b) => (b.potential ?? -1) - (a.potential ?? -1));
-    const top = buys[0];
-    if (!top) continue;
-    const fam = (top.families || []).map(k => famMap[k]).find(Boolean);
-    const note = top.note && top.note !== '—' ? top.note : null;
-    picks.push({
-      market: mkt,
-      ticker: top.ticker,
-      name: top.name || null,
-      potential: top.potential ?? null,
-      direction: top.direction || null,
-      price: top.price ?? null,
-      changePct: top.change_pct ?? null,
-      backing: (top.families || []).length || 1,
-      strategyName: fam?.strategy_name || null,
-      reason: note || (fam ? `${fam.label} family signal` : `${MARKET_LABEL[mkt] || mkt} BUY signal`),
-    });
+    for (const top of buys.slice(0, 2)) {
+      const fam = (top.families || []).map(k => famMap[k]).find(Boolean);
+      const note = top.note && top.note !== '—' ? top.note : null;
+      picks.push({
+        market: mkt,
+        ticker: top.ticker,
+        name: top.name || null,
+        potential: top.potential ?? null,
+        direction: top.direction || null,
+        price: top.price ?? null,
+        changePct: top.change_pct ?? null,
+        backing: (top.families || []).length || 1,
+        strategyName: fam?.strategy_name || null,
+        reason: note || (fam ? `${fam.label} family signal` : `${MARKET_LABEL[mkt] || mkt} BUY signal`),
+      });
+    }
   }
   picks.sort((a, b) => (b.potential ?? -1) - (a.potential ?? -1));
-  const top5 = picks.slice(0, 5);
+  const top5 = picks.slice(0, 8);
   const dates = top5.length
     ? await api.get(`/api/command/signal-freshness?tickers=${top5.map(p => encodeURIComponent(p.ticker)).join(',')}`)
     : null;

@@ -6,7 +6,14 @@ import React from 'react';
 import { Panel, EnvChip, Stat } from './shared';
 import { EquityCurve } from './EquityCurve';
 
-export const PerfPanel = ({ env, curve, curveNote, curveEmpty, focal, focalCl, focalSub, secondaries }) => (
+const BigStat = ({ label, value, valueCl = 'text-slate-100', tip }) => (
+  <div className="min-w-0" title={tip}>
+    <div className="text-[10px] uppercase tracking-wider text-slate-500">{label}</div>
+    <div className={`font-mono text-[20px] font-bold leading-tight mt-0.5 truncate ${valueCl}`} style={{ fontVariantNumeric: 'tabular-nums' }}>{value}</div>
+  </div>
+);
+
+export const PerfPanel = ({ env, curve, curveNote, curveEmpty, focal, focalCl, focalSub, keyStats = [], secondaries }) => (
   <Panel title={<>Performance <EnvChip env={env} /></>} action={
     <span className="text-[11px] text-slate-500">{curveNote}</span>
   }>
@@ -17,6 +24,11 @@ export const PerfPanel = ({ env, curve, curveNote, curveEmpty, focal, focalCl, f
       </div>
       {focalSub && <div className="text-[12px] text-slate-400 mt-1.5">{focalSub}</div>}
     </div>
+    {keyStats.length > 0 && (
+      <div className="grid grid-cols-3 gap-3 px-4 py-2.5 border-t border-white/[0.05]">
+        {keyStats.map(s => <BigStat key={s.label} {...s} />)}
+      </div>
+    )}
     <div className="grid grid-cols-3 gap-3 px-4 py-2.5 border-t border-white/[0.05]">
       {secondaries.map(s => <Stat key={s.label} {...s} />)}
     </div>

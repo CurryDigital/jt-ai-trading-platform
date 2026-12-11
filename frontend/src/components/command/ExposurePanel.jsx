@@ -42,9 +42,9 @@ export const AllocBars = ({ rows, total, defCcy, label = 'strategy' }) => {
 // dd: null when no honest drawdown exists; otherwise
 // { value, label, sub, tip } — label/tip name the series basis (realized P&L
 // curve vs genuine equity history) and the window.
-export const ExposurePanel = ({ env, stats, dd, util, conc }) => (
+export const ExposurePanel = ({ env, stats, dd, conc }) => (
   <Panel title={<>Exposure &amp; Risk <EnvChip env={env} /></>}>
-    <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 px-4 py-2.5">
+    <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 px-4 py-2.5 flex-1 content-around">
       {stats.map(s => <Stat key={s.label} {...s} />)}
       {dd != null && (
         <Stat label={dd.label} value={dd.value} valueCl={dd.valueCl || 'text-slate-100'} tip={dd.tip} sub={dd.sub} />
@@ -55,18 +55,5 @@ export const ExposurePanel = ({ env, stats, dd, util, conc }) => (
           sub="top 1 / top 3 of gross MV" />
       )}
     </div>
-    {util && util.length > 0 && (
-      <div className="px-4 py-2 border-t border-white/[0.05]">
-        <div className="text-[11px] uppercase tracking-wider text-slate-400 mb-1">Capital cap usage</div>
-        <div className="space-y-0.5">
-          {util.map(u => (
-            <div key={u.strategy_id} className="flex items-center gap-2 text-[12px]" title="gold.risk_limits per-strategy capital cap — /api/execution/limits">
-              <span className="flex-1 text-slate-400 truncate">{u.name}</span>
-              <span className="font-mono text-slate-300">{u.used_pct != null ? `${u.used_pct.toFixed(1)}%` : '—'}<span className="text-slate-500"> / {u.capital_cap_pct}%</span></span>
-            </div>
-          ))}
-        </div>
-      </div>
-    )}
   </Panel>
 );
