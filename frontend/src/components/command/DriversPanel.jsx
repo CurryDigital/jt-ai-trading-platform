@@ -69,7 +69,7 @@ export const DriversPanel = ({ env, rows, win = 'all', defCcy, noDataText }) => 
 
   return (
     <Panel title={<>Open Positions — Winners &amp; Losers <EnvChip env={env} /></>} action={
-      <span className="text-[11px] text-slate-500" title="Your open positions ranked by unrealized (mark-to-market) P&L — which holdings are making or losing you money right now. This is NOT daily attribution — no daily per-instrument P&L series is served.">{win !== 'all' ? 'live snapshot · window applies to realized only' : "who's making / losing money right now ⓘ"}</span>
+      win !== 'all' ? <span className="text-[11px] text-slate-500" title="Open-position marks are a live snapshot — the window toggle applies to realized P&L only">live snapshot</span> : null
     }>
       <div className="px-4 py-3">
         {noDataText ? <span className="text-[13px] text-slate-500">{noDataText}</span>

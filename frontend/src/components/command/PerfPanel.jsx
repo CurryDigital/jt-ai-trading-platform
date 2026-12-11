@@ -6,7 +6,7 @@ import React from 'react';
 import { Panel, EnvChip, Stat } from './shared';
 import { EquityCurve } from './EquityCurve';
 
-export const PerfPanel = ({ env, footnote, curve, curveNote, curveEmpty, focal, focalCl, focalSub, secondaries }) => (
+export const PerfPanel = ({ env, curve, curveNote, curveEmpty, focal, focalCl, focalSub, secondaries }) => (
   <Panel title={<>Performance <EnvChip env={env} /></>} action={
     <span className="text-[11px] text-slate-500">{curveNote}</span>
   }>
@@ -22,7 +22,6 @@ export const PerfPanel = ({ env, footnote, curve, curveNote, curveEmpty, focal, 
     </div>
     <div className="border-t border-white/[0.05] pt-1.5">
       <EquityCurve data={curve} color="#94a3b8" height={170} emptyLabel={curveEmpty} />
-      <div className="px-4 pb-2 text-[11px] text-slate-500">{footnote}</div>
     </div>
   </Panel>
 );

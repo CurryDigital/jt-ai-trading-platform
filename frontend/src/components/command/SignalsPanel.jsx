@@ -25,10 +25,7 @@ export const SignalsPanel = ({ env, picks, positions, orders, alerts, navigateTo
 
   return (
     <Panel title={<>Signals — What to Buy <EnvChip env={env} /></>} action={
-      <span className="flex items-center gap-3">
-        <span className="text-[11px] text-slate-500" title={SCORE_TIP}>strategy-backed buy candidates ⓘ</span>
-        <LinkBtn onClick={() => navigateToTab('research')}>Signals →</LinkBtn>
-      </span>
+      <LinkBtn onClick={() => navigateToTab('research')}>Signals →</LinkBtn>
     }>
       {alertN > 0 && (
         <button onClick={() => navigateToTab('settings')}
@@ -51,8 +48,8 @@ export const SignalsPanel = ({ env, picks, positions, orders, alerts, navigateTo
             const isHeld = held.has(p.ticker);
             const hasPending = pending.has(p.ticker);
             return (
-              <div key={`${p.market}-${p.ticker}`} className="px-4 py-2.5 hover:bg-white/[0.02] transition-colors"
-                title={`${p.reason || ''}${p.signalDate ? ` · signal ${tsTip(p.signalDate)}` : ''}`}>
+              <div key={`${p.market}-${p.ticker}`} className="px-4 py-2 hover:bg-white/[0.02] transition-colors"
+                title={`${p.name || MARKET_LABEL[p.market] || p.market}${p.strategyName ? ` · ${p.strategyName}` : ''}${p.reason ? ` — ${p.reason}` : ''}${p.signalDate ? ` · signal ${tsTip(p.signalDate)}` : ''}`}>
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-[11px] text-slate-500 w-4 flex-none">#{i + 1}</span>
                   <span className="font-mono text-[14px] font-black text-white truncate">{p.ticker}</span>
@@ -71,10 +68,7 @@ export const SignalsPanel = ({ env, picks, positions, orders, alerts, navigateTo
                     <span className="text-[10px] text-slate-500">/100</span>
                   </span>
                 </div>
-                <div className="flex items-center gap-2 mt-1 pl-6">
-                  <span className="text-[11px] text-slate-400 truncate">{p.name || MARKET_LABEL[p.market] || p.market}{p.strategyName ? ` · ${p.strategyName}` : ''}</span>
-                </div>
-                <div className="flex items-center gap-x-3 gap-y-0.5 flex-wrap mt-1 pl-6">
+                <div className="flex items-center gap-x-3 gap-y-0.5 flex-wrap mt-0.5 pl-6">
                   <span className="font-mono text-[12px] font-bold text-slate-200" title="Latest served price">
                     {p.price != null ? fmtK(p.price) : '—'}
                   </span>

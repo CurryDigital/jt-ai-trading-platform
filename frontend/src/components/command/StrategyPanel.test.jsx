@@ -77,17 +77,6 @@ describe('StrategyPanel (v7.1)', () => {
     expect(baseProps.onSelectStrategy).toHaveBeenCalledWith('s9');
   });
 
-  it('shows the reconciliation badge when the aggregate ties to the book total', () => {
-    const rows = [{ strategyId: 's9', strategy: 'Gamma', symbol: 'AAA', mv: 1000, unreal: 250 }];
-    const { container } = render(<StrategyPanel {...baseProps} rows={rows} stratPnl={stratPnl} bookCumPnl={13029.19} />);
-    expect(container.textContent).toContain('reconciled');
-  });
-
-  it('flags a reconciliation mismatch instead of hiding it', () => {
-    const rows = [{ strategyId: 's9', strategy: 'Gamma', symbol: 'AAA', mv: 1000, unreal: 250 }];
-    const { container } = render(<StrategyPanel {...baseProps} rows={rows} stratPnl={stratPnl} bookCumPnl={9999} />);
-    expect(container.textContent).toContain('recon Δ');
-  });
 
   it('renders the honest no-data state for UAT', () => {
     render(<StrategyPanel {...baseProps} env="uat" rows={[]} stratPnl={null} noDataText="No strategy attribution exists for the UAT book" />);
