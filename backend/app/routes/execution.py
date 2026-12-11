@@ -538,6 +538,7 @@ def get_strategy_pnl(book: str = "paper", window: str = "all", db: Session = Dep
         # Reconciliation anchors — must tie to book-overview stats exactly
         # (identical ledger, filters, and non-strategy exclusion).
         "total_closed": sum(s["closed_trades"] for s in strategies),
+        "total_wins": sum(int(r.wins or 0) for r in rows),
         "total_cum_pnl": round(
             sum(s["cum_pnl"] for s in strategies if s["cum_pnl"] is not None), 2
         ) if any(s["cum_pnl"] is not None for s in strategies) else None,

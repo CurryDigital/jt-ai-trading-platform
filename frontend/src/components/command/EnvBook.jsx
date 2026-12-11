@@ -321,15 +321,19 @@ export const EnvBook = ({ env, win = 'all', onWin, limits, stratNames, onDataAsO
           ? (winRealized != null ? pnlCl(winRealized) : 'text-slate-600')
           : (st?.cum_pnl != null ? pnlCl(st.cum_pnl) : 'text-slate-600'),
         focalSub: null,
-        keyStats: [
+        keyStats: winActive ? [
+          { label: `Closed · ${WIN_LABEL[win]}`, tip: `Closed trades in the ${WIN_LABEL[win]} window (exit date basis)`, value: stratPnl?.total_closed ?? '—' },
+          { label: `Win rate · ${WIN_LABEL[win]}`, tip: `Share of winners among closed trades in the ${WIN_LABEL[win]} window`, value: stratPnl && stratPnl.total_closed ? `${(stratPnl.total_wins / stratPnl.total_closed * 100).toFixed(1)}%` : '—', valueCl: stratPnl && stratPnl.total_closed ? (stratPnl.total_wins / stratPnl.total_closed >= 0.5 ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-600' },
+          { label: 'All time · realized', tip: 'All-time cumulative realized P&L for reference (window OFF shows this as the hero)', value: st?.cum_pnl != null ? sK(st.cum_pnl) : '—', valueCl: st?.cum_pnl != null ? pnlCl(st.cum_pnl) : 'text-slate-600' },
+        ] : [
           { label: 'YTD · realized', tip: 'Realized P&L year to date (USD)', value: st?.ytd_pnl != null ? sK(st.ytd_pnl) : '—', valueCl: st?.ytd_pnl != null ? pnlCl(st.ytd_pnl) : 'text-slate-600' },
-          { label: winActive ? `Closed · ${WIN_LABEL[win]}` : 'Closed trades', tip: winActive ? `Closed trades in the ${WIN_LABEL[win]} window` : 'Closed trades, all time', value: winActive ? (stratPnl?.total_closed ?? '—') : (st?.closed_trades ?? '—') },
+          { label: 'Closed trades', tip: 'Closed trades, all time', value: st?.closed_trades ?? '—' },
           { label: 'Win rate', tip: 'Share of closed trades with positive P&L (all time)', value: st?.win_rate != null ? `${st.win_rate}%` : '—', valueCl: st?.win_rate != null ? (st.win_rate >= 50 ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-600' },
         ],
         secondaries: [
-          { label: 'Today · realized · USD', tip: "Realized P&L from today's exits (USD)", value: st?.today ? sK(st.today.pnl) : '—', valueCl: st?.today ? pnlCl(st.today.pnl) : 'text-slate-600', sub: st?.today ? `${st.today.trades} exit${st.today.trades === 1 ? '' : 's'}` : 'no exits today' },
-          { label: 'Unrealized · open · USD', tip: isPaper ? 'Open P&L, paper book (consumption.account_summary)' : 'Sum of unrealized P&L over open SIM positions (USD)', value: unreal != null ? sK(unreal) : '—', valueCl: unreal != null ? pnlCl(unreal) : 'text-slate-600', sub: posRows ? `over ${posRows.length} open` : null },
-          { label: 'Open positions', tip: `Open positions in the ${ENV_META[env].badge} book`, value: posRows ? posRows.length : '—', sub: `${ENV_META[env].badge} book` },
+          { label: 'Today · realized · USD', tip: "Realized P&L from today's exits (USD)", value: st?.today ? sK(st.today.pnl) : '—', valueCl: st?.today ? pnlCl(st.today.pnl) : 'text-slate-600' },
+          { label: 'Unrealized · open · USD', tip: isPaper ? 'Open P&L, paper book (consumption.account_summary)' : 'Sum of unrealized P&L over open SIM positions (USD)', value: unreal != null ? sK(unreal) : '—', valueCl: unreal != null ? pnlCl(unreal) : 'text-slate-600' },
+          { label: 'Open positions', tip: `Open positions in the ${ENV_META[env].badge} book`, value: posRows ? posRows.length : '—' },
         ],
       };
     }

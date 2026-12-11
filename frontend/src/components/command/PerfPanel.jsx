@@ -13,7 +13,11 @@ const BigStat = ({ label, value, valueCl = 'text-slate-100', tip }) => (
   </div>
 );
 
-export const PerfPanel = ({ env, curve, curveNote, curveEmpty, focal, focalCl, focalSub, keyStats = [], secondaries }) => (
+export const PerfPanel = ({ env, curve, curveNote, curveEmpty, focal, focalCl, focalSub, keyStats = [], secondaries }) => {
+  // Curve is green when the book is up over the displayed window, red when down.
+  const last = curve && curve.length ? curve[curve.length - 1].equity : null;
+  const curveColor = last == null ? '#94a3b8' : last >= 0 ? '#34d399' : '#f87171';
+  return (
   <Panel title={<>Performance <EnvChip env={env} /></>} action={
     <span className="text-[11px] text-slate-500">{curveNote}</span>
   }>
@@ -33,7 +37,8 @@ export const PerfPanel = ({ env, curve, curveNote, curveEmpty, focal, focalCl, f
       {secondaries.map(s => <Stat key={s.label} {...s} />)}
     </div>
     <div className="border-t border-white/[0.05] pt-1.5">
-      <EquityCurve data={curve} color="#94a3b8" height={170} emptyLabel={curveEmpty} />
+      <EquityCurve data={curve} color={curveColor} height={170} emptyLabel={curveEmpty} />
     </div>
   </Panel>
-);
+  );
+};
