@@ -1,8 +1,29 @@
 // Command center — ROW 1B EXPOSURE & RISK.
 
-import React from 'react';
+import React, { useState } from 'react';
 import { fmtKCcy } from '../../utils';
 import { Panel, EnvChip, Stat, HBar } from './shared';
+
+// Allocation with view switcher: Strategy | Market | Asset type. Rows are
+// precomputed by the caller per view; the bar/legend rendering is shared.
+const ALLOC_VIEW_DEFS = [['strategy', 'Strategy'], ['market', 'Market'], ['asset', 'Asset type']];
+export const AllocBlock = ({ views, total, defCcy, notes = {} }) => {
+  const [view, setView] = useState('strategy');
+  const rows = views?.[view] || [];
+  return (
+    <div>
+      <div className="flex items-center gap-0.5 p-0.5 rounded bg-white/[0.04] border border-white/[0.06] w-fit mb-2.5" role="tablist" aria-label="Allocation view">
+        {ALLOC_VIEW_DEFS.map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={view === k} onClick={() => setView(k)}
+            className={`px-2 py-0.5 rounded text-[10px] font-bold transition-colors ${view === k ? 'bg-white/[0.12] text-white' : 'text-slate-500 hover:text-slate-300'}`}>
+            {l}
+          </button>
+        ))}
+      </div>
+      <AllocBars rows={rows} total={total} defCcy={defCcy} label={notes[view] || `share of gross open market value, by ${view}`} />
+    </div>
+  );
+};
 
 // Strategy allocation: one stacked 100% bar with a colored segment per
 // strategy, legend below. Top five plus a single "Other" roll-up.
@@ -34,7 +55,7 @@ export const AllocBars = ({ rows, total, defCcy, label = 'strategy' }) => {
           </div>
         ))}
       </div>
-      <div className="mt-2 text-[11px] text-slate-500">share of gross open market value, by {label}</div>
+      <div className="mt-2 text-[11px] text-slate-500">{label}</div>
     </div>
   );
 };

@@ -28,7 +28,7 @@ import { sK, sCcy, tsTip, winStart, WIN_LABEL } from './format';
 import { ENV_META } from './meta';
 import { Panel, NoData, AsOf, LinkBtn, HBar } from './shared';
 import { PerfPanel } from './PerfPanel';
-import { ExposurePanel, AllocBars } from './ExposurePanel';
+import { ExposurePanel, AllocBlock } from './ExposurePanel';
 import { SignalsPanel } from './SignalsPanel';
 import { StrategyPanel } from './StrategyPanel';
 import { DriversPanel } from './DriversPanel';
@@ -209,7 +209,54 @@ export const EnvBook = ({ env, win = 'all', onWin, limits, stratNames, onDataAsO
   const simCurve = useMemo(() => (bookOv?.ytd_curve || []).map(p => ({ d: p.d, equity: p.cum })), [bookOv]);
   const liveCurve = useMemo(() => (overview?.equity_curve || []).map(p => ({ d: p.d, equity: p.equity })), [overview]);
   const curve = isSim || isPaper ? simCurve : isLive ? liveCurve : null;
-  const dd = useMemo(() => maxDrawdown(curve), [curve]);
+
+  // Window-scoped curve (SIM/PAPER): filtered to the global window and
+  // rebased from the window's opening level. Drives BOTH the Performance
+  // curve and the drawdown stat so every realized-derived figure follows
+  // the toggle. Frontend-derived — labeled as such where displayed.
+  const viewCurve = useMemo(() => {
+    if (!(isSim || isPaper) || win === 'all' || !curve) return curve;
+    const start = winStart(win);
+    const inWin = curve.filter(p => p.d >= start);
+    const basePt = [...curve].reverse().find(p => p.d < start);
+    const base = basePt ? basePt.equity : (inWin[0]?.equity ?? 0);
+    return inWin.map(p => ({ d: p.d, equity: p.equity - base }));
+  }, [curve, win, isSim, isPaper]);
+  const dd = useMemo(() => maxDrawdown(viewCurve), [viewCurve]);
+
+  // strategy_id → asset_class map (for the Asset-type allocation view on
+  // books that don't serve per-position instrument classes, e.g. PAPER).
+  const [assetMap, setAssetMap] = useState({});
+  useEffect(() => {
+    let cancelled = false;
+    api.get('/api/strategies/researcher').then(res => {
+      if (cancelled) return;
+      const m = {};
+      for (const s of (res?.strategies || [])) if (s.id) m[s.id] = s.asset_class;
+      setAssetMap(m);
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  // Allocation rows per view — strategy / market (inferred from ticker) /
+  // asset type (per-position class, else strategy's asset_class).
+  const allocViews = useMemo(() => {
+    if (!posRows) return null;
+    const marked = posRows.filter(p => p.mv != null && !isNaN(p.mv));
+    const group = (keyFn) => {
+      const m = new Map();
+      for (const p of marked) {
+        const k = keyFn(p) || 'Other';
+        m.set(k, (m.get(k) || 0) + Math.abs(p.mv));
+      }
+      return [...m.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
+    };
+    return {
+      strategy: group(p => p.strategy || 'Unattributed'),
+      market: group(p => p.market),
+      asset: group(p => p.assetClass || assetMap[p.strategyId] || 'Other'),
+    };
+  }, [posRows, assetMap]);
 
   // Drawdown label is basis-honest (v7.1): a drawdown of the cumulative
   // REALIZED P&L curve is NOT portfolio max drawdown (no SIM/PAPER NAV/equity
@@ -221,8 +268,8 @@ export const EnvBook = ({ env, win = 'all', onWin, limits, stratNames, onDataAsO
         label: 'Realized P&L drawdown',
         value: fmtK(dd),
         valueCl: dd < 0 ? 'text-rose-400' : 'text-emerald-400',
-        sub: 'YTD · realized curve',
-        tip: `Peak-to-trough of the cumulative REALIZED P&L curve shown in Performance (year to date, USD, frontend-derived from the displayed series). This is NOT portfolio max drawdown — no ${ENV_META[env].badge} NAV/equity history is served.`,
+        sub: win === 'all' ? 'YTD · realized curve' : `${WIN_LABEL[win]} · realized curve`,
+        tip: `Peak-to-trough of the cumulative REALIZED P&L curve shown in Performance (${win === 'all' ? 'year to date' : `last ${WIN_LABEL[win]}`}, USD, frontend-derived from the displayed series). This is NOT portfolio max drawdown — no ${ENV_META[env].badge} NAV/equity history is served.`,
       };
     }
     if (isLive) {
@@ -234,7 +281,7 @@ export const EnvBook = ({ env, win = 'all', onWin, limits, stratNames, onDataAsO
       };
     }
     return null;
-  }, [dd, isSim, isPaper, isLive, overview, env]);
+  }, [dd, win, isSim, isPaper, isLive, overview, env]);
 
   // Risk utilization: per-strategy capital caps where actually set.
   const util = useMemo(() => {
@@ -248,25 +295,17 @@ export const EnvBook = ({ env, win = 'all', onWin, limits, stratNames, onDataAsO
       const acct = isPaper ? paperAcct : null;
       const unreal = isPaper ? acct?.open_pnl : simUnreal;
       // Global window: hero switches to the SQL-windowed realized aggregate
-      // (strategy-pnl?window=), curve is filtered to the window and rebased
-      // from the window's opening level (frontend-derived, labeled).
+      // (strategy-pnl?window=); the curve is the hoisted viewCurve (filtered
+      // to the window, rebased from its opening level — also feeds drawdown).
       const winActive = win !== 'all';
-      let winCurve = curve, winNote = 'YTD · realized · USD';
-      let winEmpty = bookOv == null ? 'Loading book…' : `No realized P&L this year in the ${ENV_META[env].badge} book`;
-      if (winActive) {
-        const start = winStart(win);
-        const pts = curve || [];
-        const inWin = pts.filter(p => p.d >= start);
-        const basePt = [...pts].reverse().find(p => p.d < start);
-        const base = basePt ? basePt.equity : (inWin[0]?.equity ?? 0);
-        winCurve = inWin.map(p => ({ d: p.d, equity: p.equity - base }));
-        winNote = `${WIN_LABEL[win]} · realized · USD`;
-        winEmpty = `No closed trades in the last ${WIN_LABEL[win]} window`;
-      }
+      const winNote = winActive ? `${WIN_LABEL[win]} · realized · USD` : 'YTD · realized · USD';
+      const winEmpty = winActive
+        ? `No closed trades in the last ${WIN_LABEL[win]} window`
+        : (bookOv == null ? 'Loading book…' : `No realized P&L this year in the ${ENV_META[env].badge} book`);
       const winRealized = stratPnl?.total_cum_pnl;
       return {
         footnote: `Cumulative realized P&L, ${ENV_META[env].badge} book ledger (USD) — /api/execution/book-overview. Curve: daily cumulative realized, year to date.${winActive ? ` Window ${WIN_LABEL[win]}: hero = SQL aggregate over closed trades by exit date (strategy-pnl); curve rebased from window start (frontend-derived).` : ''}`,
-        curve: winCurve, curveNote: winNote,
+        curve: viewCurve, curveNote: winNote,
         curveEmpty: winEmpty,
         focal: winActive ? {
           label: `Realized · ${WIN_LABEL[win]} · USD`,
@@ -392,7 +431,12 @@ export const EnvBook = ({ env, win = 'all', onWin, limits, stratNames, onDataAsO
     if (!bookGross) return <span className="text-[12px] text-slate-500">Loading…</span>;
     if (bookGross.mixed) return <span className="text-[12px] text-slate-500">Mixed-currency book — allocation withheld; currencies are never netted.</span>;
     if (!bookGross.gross) return <span className="text-[12px] text-slate-500">Book flat — no open market value.</span>;
-    return <AllocBars rows={bookGross.alloc} total={bookGross.gross} defCcy={bookGross.ccy} />;
+    return <AllocBlock views={allocViews} total={bookGross.gross} defCcy={bookGross.ccy}
+      notes={{
+        strategy: 'share of gross open market value, by strategy',
+        market: 'share of gross open market value, by market — inferred from ticker',
+        asset: isSim ? 'share of gross open market value, by asset type (instrument class)' : 'share of gross open market value, by asset type (strategy class)',
+      }} />;
   })();
 
   // ----- ROW 1C Actions facts — ordered: working orders, then recent

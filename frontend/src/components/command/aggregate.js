@@ -241,6 +241,19 @@ export const buildActionItems = ({ env, limits, overview, positions }) => {
 // Unified position row: { key, entryDate, entryTip, symbol, ccy, strategyId,
 // strategy, strategyTip, side, qty, entryPx, curPx, curTip, unreal, mv, days }
 // ---------------------------------------------------------------------------
+// Market inference from ticker shape (labeled "inferred from ticker" wherever
+// displayed — the positions payloads carry no market field).
+export const inferMarket = (t) => {
+  if (!t) return null;
+  const s = String(t).toUpperCase();
+  if (/USDT$/.test(s)) return 'Crypto';
+  if (/=F$/.test(s)) return 'Futures';
+  if (/\.(SS|SZ|SH)$/.test(s)) return 'CN';
+  if (/\.HK$/.test(s)) return 'HK';
+  if (/^[A-Z]{6}$/.test(s)) return 'FX';
+  return 'US';
+};
+
 export function normPositions(env, raw, stratNames = {}, now = undefined) {
   if (env === 'sim') {
     return (raw || []).map(p => ({
@@ -248,6 +261,8 @@ export function normPositions(env, raw, stratNames = {}, now = undefined) {
       entryDate: fmtDate(p.entry_date),
       entryTip: p.entry_date ? `entry ${fmtDate(p.entry_date)}` : null,
       symbol: p.ticker, ccy: null,
+      market: inferMarket(p.ticker),
+      assetClass: p.asset_class || null,
       strategyId: p.strategy_id || null,
       strategy: stratNames[p.strategy_id] || p.strategy_id,
       side: (p.side || '').toUpperCase() || null,
@@ -263,6 +278,8 @@ export function normPositions(env, raw, stratNames = {}, now = undefined) {
       entryDate: fmtDate(p.opened_at),
       entryTip: p.opened_at ? `entry ${fmtDate(p.opened_at)}` : null,
       symbol: p.ticker, ccy: null,
+      market: inferMarket(p.ticker),
+      assetClass: null,
       strategyId: p.strategy_id || null,
       strategy: stratNames[p.strategy_id] || p.strategy_id,
       side: (p.direction || '').toUpperCase() || null,
