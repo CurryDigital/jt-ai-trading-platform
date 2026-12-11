@@ -445,10 +445,10 @@ export const EnvBook = ({ env, limits, stratNames, onDataAsOf, regimeFc, regimeC
   const orderCount = ordersUnsupported ? null : (Array.isArray(orderRows) ? orderRows.length : null);
   const tab = dockTab ?? (hasOrders ? 'orders' : hasFills ? 'fills' : 'signals');
   const dockTabs = [
-    { k: 'orders', label: 'Orders', count: orderCount },
-    { k: 'fills', label: 'Fills', count: Array.isArray(fillRows) ? fillRows.length : null },
-    { k: 'signals', label: 'Signals', count: null },
-    { k: 'context', label: 'Context', count: null },
+    { k: 'orders', label: 'Working Orders', count: orderCount, tip: 'Orders placed but not yet executed' },
+    { k: 'fills', label: 'Executed Trades', count: Array.isArray(fillRows) ? fillRows.length : null, tip: 'Completed trades (fills) — the trade history of this book' },
+    { k: 'signals', label: 'Strategy Signals', count: null, tip: 'What the strategies are telling you to buy/sell next' },
+    { k: 'context', label: 'Market Context', count: null, tip: 'Market regime snapshot behind those signals' },
   ];
 
   return (

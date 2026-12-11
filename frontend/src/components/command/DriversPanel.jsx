@@ -31,13 +31,13 @@ export const DriversPanel = ({ env, rows, defCcy, noDataText }) => {
         {seg.label && <div className="text-[11px] font-mono text-slate-400 uppercase tracking-wider mb-1">{seg.label}</div>}
         {pos.length > 0 && (
           <div className="mb-2">
-            <div className="text-[11px] uppercase tracking-wider text-slate-400 mb-0.5">Contributors</div>
+            <div className="text-[11px] uppercase tracking-wider text-slate-400 mb-0.5" title="Open positions with positive unrealized P&L">Winners</div>
             {pos.map(d => <DriverRow key={`p-${d.key}`} d={d} maxAbs={maxAbs} defCcy={defCcy} />)}
           </div>
         )}
         {neg.length > 0 && (
           <div>
-            <div className="text-[11px] uppercase tracking-wider text-slate-400 mb-0.5">Detractors</div>
+            <div className="text-[11px] uppercase tracking-wider text-slate-400 mb-0.5" title="Open positions with negative unrealized P&L">Losers</div>
             {neg.map(d => <DriverRow key={`n-${d.key}`} d={d} maxAbs={maxAbs} defCcy={defCcy} />)}
           </div>
         )}
@@ -47,8 +47,8 @@ export const DriversPanel = ({ env, rows, defCcy, noDataText }) => {
   };
 
   return (
-    <Panel title={<>Unrealized P&L Drivers <EnvChip env={env} /></>} action={
-      <span className="text-[11px] text-slate-500" title="Ranked by unrealized (mark-to-market) P&L over the open positions below. This is NOT daily attribution — no daily per-instrument P&L series is served.">open positions · not daily attribution ⓘ</span>
+    <Panel title={<>Open Positions — Winners &amp; Losers <EnvChip env={env} /></>} action={
+      <span className="text-[11px] text-slate-500" title="Your open positions ranked by unrealized (mark-to-market) P&L — which holdings are making or losing you money right now. This is NOT daily attribution — no daily per-instrument P&L series is served.">who's making / losing money right now ⓘ</span>
     }>
       <div className="px-4 py-3">
         {noDataText ? <span className="text-[13px] text-slate-500">{noDataText}</span>

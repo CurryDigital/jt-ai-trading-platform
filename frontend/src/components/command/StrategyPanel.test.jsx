@@ -30,8 +30,8 @@ describe('StrategyPanel (v7.1)', () => {
   it('splits active holdings from historical/closed strategies', () => {
     const rows = [{ strategyId: 's9', strategy: 'Gamma', symbol: 'AAA', mv: 1000, unreal: 250 }];
     render(<StrategyPanel {...baseProps} rows={rows} stratPnl={stratPnl} bookCumPnl={13029.19} />);
-    expect(screen.getByText(/Active — open holdings/i)).toBeInTheDocument();
-    expect(screen.getByText(/Historical — closed ledger/i)).toBeInTheDocument();
+    expect(screen.getByText(/Holding now — strategies with open positions/i)).toBeInTheDocument();
+    expect(screen.getByText(/Closed — past strategies, no open positions/i)).toBeInTheDocument();
     expect(screen.getByText('Gamma')).toBeInTheDocument();
     expect(screen.getByText('Alpha')).toBeInTheDocument();
     expect(screen.getByText('Beta')).toBeInTheDocument();

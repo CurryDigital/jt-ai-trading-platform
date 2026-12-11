@@ -74,10 +74,11 @@ export const FillsTable = ({ rows }) => (
 
 export const ActivityDock = ({ tab, onTab, tabs, children }) => (
   <div className="qr-surface overflow-hidden">
-    <div className="flex items-center gap-1 px-2 border-b border-white/[0.06] overflow-x-auto" role="tablist" aria-label="Activity">
-      <span className="px-2 py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 flex-none">Activity</span>
+    <div className="flex items-center gap-1 px-2 border-b border-white/[0.06] overflow-x-auto" role="tablist" aria-label="Orders, trades and signals"
+      title="What happened and what's next: working orders, executed trades, strategy signals. (Open Positions above = what you hold right now.)">
+      <span className="px-2 py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 flex-none">Orders · Trades · Signals</span>
       {tabs.map(t => (
-        <button key={t.k} role="tab" aria-selected={tab === t.k} onClick={() => onTab(t.k)}
+        <button key={t.k} role="tab" aria-selected={tab === t.k} onClick={() => onTab(t.k)} title={t.tip}
           className={`px-3 py-2.5 text-[12px] font-bold uppercase tracking-wider whitespace-nowrap border-b-2 -mb-px transition-colors ${tab === t.k ? 'text-white border-white/70' : 'text-slate-500 border-transparent hover:text-slate-300'}`}>
           {t.label}
           {t.count != null && <span className="ml-1.5 font-mono text-[11px] font-normal text-slate-400">{t.count}</span>}

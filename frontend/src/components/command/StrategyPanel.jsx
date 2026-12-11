@@ -73,8 +73,8 @@ export const StrategyPanel = ({ env, rows, stratPnl, bookCumPnl, riskBy, defCcy,
   // to the book-level cumulative realized P&L from book-overview.
   const recon = useMemo(() => reconcileRealized(stratPnl?.total_cum_pnl, bookCumPnl), [stratPnl, bookCumPnl]);
 
-  if (noDataText) return <Panel title={<>Strategy Performance <EnvChip env={env} /></>}><NoData>{noDataText}</NoData></Panel>;
-  if (!groups) return <Panel title={<>Strategy Performance <EnvChip env={env} /></>}><NoData>Loading…</NoData></Panel>;
+  if (noDataText) return <Panel title={<>P&amp;L by Strategy <EnvChip env={env} /></>}><NoData>{noDataText}</NoData></Panel>;
+  if (!groups) return <Panel title={<>P&amp;L by Strategy <EnvChip env={env} /></>}><NoData>Loading…</NoData></Panel>;
 
   const ACTIVE_CAP = 10, HIST_CAP = 5;
   const active = groups.active.slice(0, ACTIVE_CAP);
@@ -87,7 +87,7 @@ export const StrategyPanel = ({ env, rows, stratPnl, bookCumPnl, riskBy, defCcy,
   const restN = restActive + restHist;
 
   return (
-    <Panel title={<>Strategy Performance <EnvChip env={env} /></>} action={
+    <Panel title={<>P&amp;L by Strategy <EnvChip env={env} /></>} action={
       <span className="flex items-center gap-3">
         {recon && (
           <span className={`text-[11px] ${recon.ok ? 'text-slate-500' : 'text-rose-300 font-bold'}`}
@@ -120,9 +120,9 @@ export const StrategyPanel = ({ env, rows, stratPnl, bookCumPnl, riskBy, defCcy,
               </tr>
             </thead>
             <tbody>
-              {active.length > 0 && <SectionHead label="Active — open holdings" count={groups.active.length} />}
+              {active.length > 0 && <SectionHead label="Holding now — strategies with open positions" count={groups.active.length} />}
               {active.map(g => <StratRow key={g.key} g={g} defCcy={defCcy} totalUn={groups.totalUn} onSelectStrategy={onSelectStrategy} />)}
-              {hist.length > 0 && <SectionHead label="Historical — closed ledger" count={groups.historical.length} />}
+              {hist.length > 0 && <SectionHead label="Closed — past strategies, no open positions" count={groups.historical.length} />}
               {hist.map(g => <StratRow key={g.key} g={g} defCcy={defCcy} totalUn={groups.totalUn} onSelectStrategy={onSelectStrategy} />)}
             </tbody>
           </table>
