@@ -14,6 +14,7 @@ from datetime import datetime, timezone, timedelta
 from app.dependencies import get_db, logger
 from app.db.safe_query import safe_query, safe_query_one
 from app.db.session import engine
+from app.schemas.command import SignalFreshnessResponse
 from app.services.bookkeeping import non_strategy_leg_exists, fetch_phantom_position_keys
 
 router = APIRouter(prefix="/api", tags=["command"])
@@ -1259,7 +1260,7 @@ def get_command_regime_change(db: Session = Depends(get_db)):
 # Signal freshness for the Top Opportunities panel: the setups table stamps
 # every row with updated_at, but /api/signals/universe does not project it.
 # This read-only lookup serves the signal date for the displayed tickers.
-@router.get("/command/signal-freshness")
+@router.get("/command/signal-freshness", response_model=SignalFreshnessResponse)
 def get_command_signal_freshness(tickers: str = "", db: Session = Depends(get_db)):
     tl = [t.strip().upper() for t in tickers.split(",") if t.strip()][:50]
     if not tl:

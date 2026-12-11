@@ -1,7 +1,9 @@
 """Shared dependencies for all route modules."""
 import logging
-from fastapi import HTTPException
+from typing import Annotated
+from fastapi import Depends, HTTPException
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
 from app.db.session import SessionLocal
 
 logger = logging.getLogger(__name__)
@@ -71,3 +73,9 @@ def registry_to_api_mode(mode: str | None) -> str:
     if not mode:
         return "SIMULATION"
     return REGISTRY_API_MODE_MAP.get(mode.upper(), "SIMULATION")
+
+
+# Canonical DB dependency alias (FastAPI skill: Annotated style). New and
+# converted endpoints should take `db: DbDep` instead of
+# `db: Session = Depends(get_db)`.
+DbDep = Annotated[Session, Depends(get_db)]

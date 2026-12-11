@@ -5,17 +5,16 @@ Serves consumption.watchlist, refreshed every 2h by qr_etl cron
 (source='positions') + curated macro instruments (source='core') + any
 manually-added rows (source='manual').
 """
-from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
+from fastapi import APIRouter
 
-from app.dependencies import get_db
+from app.dependencies import DbDep
 from app.db.safe_query import safe_query
 
 router = APIRouter(prefix="/api", tags=["watchlist"])
 
 
 @router.get("/watchlist")
-def get_watchlist(db: Session = Depends(get_db)):
+def get_watchlist(db: DbDep) -> dict:
     """News > portfolio layer: tickers the desk watches.
 
     Returns {tickers: [...], by_source: {...}, as_of}. Empty list on missing

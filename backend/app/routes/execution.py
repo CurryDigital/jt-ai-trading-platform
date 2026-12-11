@@ -9,6 +9,7 @@ import time
 
 from app.dependencies import get_db, logger
 from app.db.safe_query import safe_query, safe_query_one
+from app.schemas.command import StrategyPnlResponse
 from app.services.bookkeeping import non_strategy_leg_exists
 
 # CLEANSE-1 (kanban t_070590de): skip-log labeled non-strategy closure legs
@@ -477,7 +478,7 @@ def _book_overview_sim_paper(db, exec_mode):
 # the UI can reconcile Σ per-strategy against book-overview stats.cum_pnl.
 # SIM/PAPER only — UAT/LIVE have no per-strategy round-trip ledger.
 # =============================================================================
-@router.get("/strategy-pnl")
+@router.get("/strategy-pnl", response_model=StrategyPnlResponse)
 def get_strategy_pnl(book: str = "paper", window: str = "all", db: Session = Depends(get_db)):
     if book == "paper_uat":
         book = "uat"
@@ -599,7 +600,7 @@ def _book_overview_uat(db):
 
 
 @router.get("/book-overview")
-def get_book_overview(book: str = "sim", db: Session = Depends(get_db)):
+def get_book_overview(book: str = "sim", db: Session = Depends(get_db)) -> dict:
     """Execution-tab per-book overview: stats, YTD cumulative realized P&L
     (dollars), and the best-performing strategies for SIM / PAPER / UAT."""
     if book == "paper_uat":
