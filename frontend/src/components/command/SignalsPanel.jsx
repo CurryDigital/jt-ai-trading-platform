@@ -4,19 +4,10 @@
 // SIM/PAPER only: UAT/LIVE books are not mapped to the signal universe.
 
 import React, { useMemo } from 'react';
-import { fmtK, fmtPct, pnlCl } from '../../utils';
+import { fmtK, pnlCl } from '../../utils';
 import { Panel, EnvChip, NoData, LinkBtn } from './shared';
 import { tsTip } from './format';
 import { ENV_META, MARKET_LABEL, SCORE_TIP } from './meta';
-
-const Chg = ({ label, v }) => (
-  <span className="flex items-baseline gap-1" title={`${label} price change — derived from daily closes (silver.unified_prices)`}>
-    <span className="text-[10px] uppercase tracking-wider text-slate-500">{label}</span>
-    <span className={`font-mono text-[11px] font-bold ${v != null ? pnlCl(v) : 'text-slate-600'}`}>
-      {v != null ? fmtPct(v) : '—'}
-    </span>
-  </span>
-);
 
 export const SignalsPanel = ({ env, picks, positions, orders, alerts, navigateToTab }) => {
   const held = useMemo(() => new Set((positions || []).map(p => p.symbol)), [positions]);
@@ -43,42 +34,46 @@ export const SignalsPanel = ({ env, picks, positions, orders, alerts, navigateTo
       ) : picks.length === 0 ? (
         <NoData>No active BUY candidates across asset classes.</NoData>
       ) : (
-        <div className="divide-y divide-white/[0.05]">
-          {picks.map((p, i) => {
-            const isHeld = held.has(p.ticker);
-            const hasPending = pending.has(p.ticker);
-            return (
-              <div key={`${p.market}-${p.ticker}`} className="px-4 py-2 hover:bg-white/[0.02] transition-colors"
-                title={`${p.name || MARKET_LABEL[p.market] || p.market}${p.strategyName ? ` · ${p.strategyName}` : ''}${p.reason ? ` — ${p.reason}` : ''}${p.signalDate ? ` · signal ${tsTip(p.signalDate)}` : ''}`}>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-[11px] text-slate-500 w-4 flex-none">#{i + 1}</span>
-                  <span className="font-mono text-[14px] font-black text-white truncate">{p.ticker}</span>
-                  <span className="flex-none text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300"
-                    title={`BUY signal backed by ${p.backing || 1} strateg${(p.backing || 1) === 1 ? 'y' : 'ies'}${p.strategyName ? ` — led by ${p.strategyName}` : ''}`}>
-                    Buy{p.backing > 1 ? ` · ${p.backing} strats` : ''}
-                  </span>
-                  {(isHeld || hasPending) && (
-                    <span className="qr-chip qr-chip-slate" title={isHeld ? 'Already held in this book' : 'A working order exists for this ticker'}>
-                      {isHeld ? 'held' : 'pending'}
-                    </span>
-                  )}
-                  <span className="flex-1" />
-                  <span className="flex items-baseline gap-1 flex-none" title={SCORE_TIP}>
-                    <span className="font-mono text-[14px] font-bold text-slate-100">{p.potential != null ? p.potential.toFixed(0) : '—'}</span>
-                    <span className="text-[10px] text-slate-500">/100</span>
-                  </span>
-                </div>
-                <div className="flex items-center gap-x-3 gap-y-0.5 flex-wrap mt-0.5 pl-6">
-                  <span className="font-mono text-[12px] font-bold text-slate-200" title="Latest served price">
-                    {p.price != null ? fmtK(p.price) : '—'}
-                  </span>
-                  <Chg label="1D" v={p.changePct} />
-                  <Chg label="3M" v={p.m3Pct} />
-                  <Chg label="YTD" v={p.ytdPct} />
-                </div>
-              </div>
-            );
-          })}
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead>
+              <tr className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider border-b border-white/[0.06]">
+                <th className="text-left pl-3 pr-1 py-1.5">Ticker</th>
+                <th className="text-right px-1.5 py-1.5" title={SCORE_TIP}>Score</th>
+                <th className="text-right px-1.5 py-1.5">Price</th>
+                <th className="text-right px-1 py-1.5">1D</th>
+                <th className="text-right px-1 py-1.5">3M</th>
+                <th className="text-right pl-1 pr-3 py-1.5">YTD</th>
+              </tr>
+            </thead>
+            <tbody>
+              {picks.map((p, i) => {
+                const isHeld = held.has(p.ticker);
+                const hasPending = pending.has(p.ticker);
+                return (
+                  <tr key={`${p.market}-${p.ticker}`} className="border-t border-white/[0.04] hover:bg-white/[0.02] transition-colors"
+                    title={`#${i + 1} · ${p.name || MARKET_LABEL[p.market] || p.market}${p.strategyName ? ` · ${p.strategyName}` : ''} — BUY backed by ${p.backing || 1} strateg${(p.backing || 1) === 1 ? 'y' : 'ies'}${p.reason ? ` — ${p.reason}` : ''}${p.signalDate ? ` · signal ${tsTip(p.signalDate)}` : ''}`}>
+                    <td className="pl-3 pr-1 py-1.5">
+                      <span className="font-mono text-[12px] font-bold text-white">{p.ticker}</span>
+                      {p.backing > 1 && <span className="ml-1 text-[9px] font-bold text-emerald-300" title={`${p.backing} strategies back this signal`}>×{p.backing}</span>}
+                      {isHeld && <span className="ml-1 text-[9px] font-bold text-slate-500" title="Already held in this book">held</span>}
+                      {!isHeld && hasPending && <span className="ml-1 text-[9px] font-bold text-slate-500" title="A working order exists for this ticker">pending</span>}
+                    </td>
+                    <td className="px-1.5 py-1.5 text-right">
+                      <span className="font-mono text-[12px] font-bold text-slate-100">{p.potential != null ? p.potential.toFixed(0) : '—'}</span>
+                      <span className="block h-0.5 mt-0.5 rounded bg-white/[0.06] overflow-hidden">
+                        <span className="block h-full bg-emerald-400/70" style={{ width: `${Math.max(0, Math.min(100, p.potential ?? 0))}%` }} />
+                      </span>
+                    </td>
+                    <td className="px-1.5 py-1.5 text-right font-mono text-[11px] text-slate-300">{p.price != null ? fmtK(p.price) : '—'}</td>
+                    <td className={`px-1 py-1.5 text-right font-mono text-[10px] whitespace-nowrap ${p.changePct != null ? pnlCl(p.changePct) : 'text-slate-600'}`}>{p.changePct != null ? `${p.changePct >= 0 ? '+' : ''}${p.changePct.toFixed(1)}%` : '—'}</td>
+                    <td className={`px-1 py-1.5 text-right font-mono text-[10px] whitespace-nowrap ${p.m3Pct != null ? pnlCl(p.m3Pct) : 'text-slate-600'}`}>{p.m3Pct != null ? `${p.m3Pct >= 0 ? '+' : ''}${p.m3Pct.toFixed(1)}%` : '—'}</td>
+                    <td className={`pl-1 pr-3 py-1.5 text-right font-mono text-[10px] whitespace-nowrap ${p.ytdPct != null ? pnlCl(p.ytdPct) : 'text-slate-600'}`}>{p.ytdPct != null ? `${p.ytdPct >= 0 ? '+' : ''}${p.ytdPct.toFixed(1)}%` : '—'}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
     </Panel>

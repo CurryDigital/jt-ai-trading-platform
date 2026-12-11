@@ -46,14 +46,14 @@ const AllocSection = ({ title, tip, rows, total, defCcy, note }) => {
   return (
     <div className="min-w-0" title={tip}>
       <div className="text-[10px] uppercase tracking-wider text-slate-400 mb-1.5 text-center">{title}</div>
-      <div className="flex justify-center"><Donut items={items} total={total} defCcy={defCcy} size={86} /></div>
-      <div className="mt-2 space-y-0.5">
+      <div className="flex justify-center"><Donut items={items} total={total} defCcy={defCcy} size={104} /></div>
+      <div className="mt-2 space-y-1">
         {items.map((a, i) => (
           <div key={a.name} className="flex items-center gap-1.5"
             title={`${a.name}: ${fmtKCcy(a.value, defCcy)} (${(a.value / total * 100).toFixed(1)}%)`}>
             <span className="w-1.5 h-1.5 rounded-sm flex-none" style={{ background: ALLOC_PALETTE[i % ALLOC_PALETTE.length] }} />
-            <span className="flex-1 min-w-0 text-[10px] leading-tight text-slate-300 truncate">{a.name}</span>
-            <span className="flex-none font-mono text-[10px] font-bold text-slate-200">{(a.value / total * 100).toFixed(0)}%</span>
+            <span className="flex-1 min-w-0 text-[11px] leading-tight text-slate-300 truncate">{a.name}</span>
+            <span className="flex-none font-mono text-[11px] font-bold text-slate-200">{(a.value / total * 100).toFixed(0)}%</span>
           </div>
         ))}
       </div>

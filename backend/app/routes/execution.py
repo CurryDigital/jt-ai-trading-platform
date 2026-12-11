@@ -424,6 +424,31 @@ def _book_overview_sim_paper(db, exec_mode):
         "pnl": round(float(ns_row.pnl), 2) if ns_row and ns_row.pnl is not None else None,
     }
 
+    # SIM account framing: the Command page SIM book needs exposure/cash
+    # figures. Honest basis = configured simulation capital vs capital
+    # allocated to open positions (cost) and their open market value.
+    account = None
+    if exec_mode == "SIMULATION":
+        cap_row = safe_query_one(db, """
+            SELECT value FROM gold.platform_settings WHERE key = 'simulation_capital'
+        """, label="book_overview_sim_capital")
+        sim_capital = float(cap_row.value) if cap_row else 100000.0
+        alloc_row = safe_query_one(db, """
+            SELECT COALESCE(SUM(capital), 0) AS allocated,
+                   COALESCE(SUM(market_value), 0) AS open_mv
+            FROM consumption.portfolio_positions_current WHERE status = 'ACTIVE'
+        """, label="book_overview_sim_alloc")
+        allocated = float(alloc_row.allocated or 0) if alloc_row else 0.0
+        open_mv = float(alloc_row.open_mv or 0) if alloc_row else 0.0
+        account = {
+            "capital": round(sim_capital, 2),
+            "allocated": round(allocated, 2),
+            "open_mv": round(open_mv, 2),
+            "cash": round(sim_capital - allocated, 2),
+            "exposure_pct": round(allocated / sim_capital * 100, 1) if sim_capital else None,
+            "currency": "USD",
+        }
+
     return {
         "stats": {
             "closed_trades": closed,
@@ -435,6 +460,7 @@ def _book_overview_sim_paper(db, exec_mode):
             "cum_pnl": round(cum_pnl, 2) if cum_pnl is not None else None,
         },
         "non_strategy_excluded": non_strategy_excluded,
+        "account": account,
         "ytd_curve": ytd_curve,
         "top_strategies": strategies,
         "worst_strategies": worst_strategies,

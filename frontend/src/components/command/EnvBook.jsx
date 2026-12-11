@@ -378,10 +378,12 @@ export const EnvBook = ({ env, win = 'all', onWin, limits, stratNames, onDataAsO
   // ----- ROW 1B Exposure & Risk props per env -----
   const exposureStats = (() => {
     if (isSim) {
+      const sa = bookOv?.account;
       return [
-        { label: 'Gross open MV · USD', tip: 'Gross open market value — Σ|market value| over open SIM positions (USD book)', value: bookGross && !bookGross.mixed && bookGross.gross ? fmtK(bookGross.gross) : '—', sub: 'USD book' },
-        { label: 'Exposure %', tip: 'No SIM equity figure is served, so exposure as % of equity cannot be computed honestly', value: 'n/a', valueCl: 'text-slate-600', sub: 'no SIM equity served' },
-        { label: 'Cash', tip: 'No SIM cash ledger is served', value: 'n/a', valueCl: 'text-slate-600' },
+        { label: 'SIM capital · USD', tip: 'Configured simulation capital (gold.platform_settings.simulation_capital)', value: sa ? fmtK(sa.capital) : '—', sub: 'configured' },
+        { label: 'In assets · USD', tip: 'Open market value of SIM positions', value: sa ? fmtK(sa.open_mv) : '—', sub: 'open market value' },
+        { label: 'Remaining cash · USD', tip: 'Configured capital minus capital allocated to open positions (cost basis). Negative = book over-allocated vs configured capital.', value: sa ? fmtK(sa.cash) : '—', valueCl: sa && sa.cash < 0 ? 'text-rose-400' : undefined, sub: 'capital − allocated' },
+        { label: 'Exposure %', tip: 'Allocated position capital ÷ configured SIM capital', value: sa?.exposure_pct != null ? `${sa.exposure_pct.toFixed(1)}%` : '—', valueCl: sa?.exposure_pct != null && sa.exposure_pct > 100 ? 'text-rose-400' : undefined, sub: 'of configured capital' },
       ];
     }
     if (isPaper) {
@@ -536,7 +538,7 @@ export const EnvBook = ({ env, win = 'all', onWin, limits, stratNames, onDataAsO
       </div>
 
       {/* ROW 2 — EXPLANATION: P&L by strategy + winners/losers + what to buy */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,6fr)_minmax(0,3.5fr)_minmax(0,2.5fr)] gap-4 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,6fr)_minmax(0,3.25fr)_minmax(0,2.75fr)] gap-4 items-stretch">
         <div className="min-w-0">
           <StrategyPanel env={env} rows={posRows} stratPnl={stratPnl} bookCumPnl={st?.cum_pnl ?? null}
             win={win} onWin={onWin}
