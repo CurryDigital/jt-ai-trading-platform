@@ -1,29 +1,8 @@
 // Command center — ROW 1B EXPOSURE & RISK.
 
-import React, { useState } from 'react';
+import React from 'react';
 import { fmtKCcy } from '../../utils';
 import { Panel, EnvChip, Stat, HBar } from './shared';
-
-// Allocation with view switcher: Strategy | Market | Asset type. Rows are
-// precomputed by the caller per view; the bar/legend rendering is shared.
-const ALLOC_VIEW_DEFS = [['strategy', 'Strategy'], ['market', 'Market'], ['asset', 'Asset type']];
-export const AllocBlock = ({ views, total, defCcy, notes = {} }) => {
-  const [view, setView] = useState('strategy');
-  const rows = views?.[view] || [];
-  return (
-    <div>
-      <div className="flex items-center gap-0.5 p-0.5 rounded bg-white/[0.04] border border-white/[0.06] w-fit mb-2.5" role="tablist" aria-label="Allocation view">
-        {ALLOC_VIEW_DEFS.map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={view === k} onClick={() => setView(k)}
-            className={`px-2 py-0.5 rounded text-[10px] font-bold transition-colors ${view === k ? 'bg-white/[0.12] text-white' : 'text-slate-500 hover:text-slate-300'}`}>
-            {l}
-          </button>
-        ))}
-      </div>
-      <AllocBars rows={rows} total={total} defCcy={defCcy} label={notes[view] || `share of gross open market value, by ${view}`} />
-    </div>
-  );
-};
 
 // Strategy allocation: one stacked 100% bar with a colored segment per
 // strategy, legend below. Top five plus a single "Other" roll-up.
@@ -63,7 +42,7 @@ export const AllocBars = ({ rows, total, defCcy, label = 'strategy' }) => {
 // dd: null when no honest drawdown exists; otherwise
 // { value, label, sub, tip } — label/tip name the series basis (realized P&L
 // curve vs genuine equity history) and the window.
-export const ExposurePanel = ({ env, stats, alloc, dd, util, conc }) => (
+export const ExposurePanel = ({ env, stats, dd, util, conc }) => (
   <Panel title={<>Exposure &amp; Risk <EnvChip env={env} /></>}>
     <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 px-4 py-3">
       {stats.map(s => <Stat key={s.label} {...s} />)}
@@ -90,9 +69,5 @@ export const ExposurePanel = ({ env, stats, alloc, dd, util, conc }) => (
         </div>
       </div>
     )}
-    <div className="px-4 py-3 border-t border-white/[0.05]">
-      <div className="text-[11px] uppercase tracking-wider text-slate-400 mb-2">Allocation</div>
-      {alloc}
-    </div>
   </Panel>
 );

@@ -28,7 +28,8 @@ import { sK, sCcy, tsTip, winStart, WIN_LABEL } from './format';
 import { ENV_META } from './meta';
 import { Panel, NoData, AsOf, LinkBtn, HBar } from './shared';
 import { PerfPanel } from './PerfPanel';
-import { ExposurePanel, AllocBlock } from './ExposurePanel';
+import { ExposurePanel } from './ExposurePanel';
+import { AllocationPanel, UatCcyAlloc } from './AllocationPanel';
 import { SignalsPanel } from './SignalsPanel';
 import { StrategyPanel } from './StrategyPanel';
 import { DriversPanel } from './DriversPanel';
@@ -404,40 +405,17 @@ export const EnvBook = ({ env, win = 'all', onWin, limits, stratNames, onDataAsO
     ];
   })();
 
-  const allocNode = (() => {
-    if (isUat) {
-      if (!posRows) return <span className="text-[12px] text-slate-500">Loading…</span>;
-      const acc = new Map();
-      for (const p of posRows) {
-        if (p.mv == null || isNaN(p.mv)) continue;
-        const c = p.ccy || 'USD';
-        acc.set(c, (acc.get(c) || 0) + Math.abs(p.mv));
-      }
-      if (acc.size === 0) return <span className="text-[12px] text-slate-500">Book flat — no open market value.</span>;
-      const total = [...acc.values()].reduce((s, v) => s + v, 0);
-      return (
-        <div className="space-y-1.5">
-          {[...acc.entries()].sort((x, y) => y[1] - x[1]).map(([c, v]) => (
-            <div key={c} className="flex items-center gap-2" title="Per-currency gross open market value — currencies are never netted">
-              <span className="w-[120px] flex-none text-[12px] font-mono text-slate-300">{c}</span>
-              <span className="flex-1"><HBar pct={total > 0 ? v / total * 100 : 0} /></span>
-              <span className="flex-none font-mono text-[11px] text-slate-300">{fmtKCcy(v, c)}</span>
-            </div>
-          ))}
-          <div className="text-[11px] text-slate-500">gross open market value per currency — never netted across currencies</div>
-        </div>
-      );
+  // UAT allocation: per-currency gross MV rows (never netted).
+  const uatCcyRows = useMemo(() => {
+    if (!isUat || !posRows) return null;
+    const acc = new Map();
+    for (const p of posRows) {
+      if (p.mv == null || isNaN(p.mv)) continue;
+      const c = p.ccy || 'USD';
+      acc.set(c, (acc.get(c) || 0) + Math.abs(p.mv));
     }
-    if (!bookGross) return <span className="text-[12px] text-slate-500">Loading…</span>;
-    if (bookGross.mixed) return <span className="text-[12px] text-slate-500">Mixed-currency book — allocation withheld; currencies are never netted.</span>;
-    if (!bookGross.gross) return <span className="text-[12px] text-slate-500">Book flat — no open market value.</span>;
-    return <AllocBlock views={allocViews} total={bookGross.gross} defCcy={bookGross.ccy}
-      notes={{
-        strategy: 'share of gross open market value, by strategy',
-        market: 'share of gross open market value, by market — inferred from ticker',
-        asset: isSim ? 'share of gross open market value, by asset type (instrument class)' : 'share of gross open market value, by asset type (strategy class)',
-      }} />;
-  })();
+    return [...acc.entries()].sort((x, y) => y[1] - x[1]);
+  }, [isUat, posRows]);
 
   // ----- ROW 1C Actions facts — ordered: working orders, then recent
   // activity. Monitoring issues live in the alert items above, not here.
@@ -536,20 +514,27 @@ export const EnvBook = ({ env, win = 'all', onWin, limits, stratNames, onDataAsO
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         <div className="lg:col-span-5 min-w-0"><PerfPanel env={env} {...perfProps} /></div>
         <div className="lg:col-span-4 min-w-0">
-          <ExposurePanel env={env} stats={exposureStats} alloc={allocNode}
+          <ExposurePanel env={env} stats={exposureStats}
             dd={ddMeta}
             util={util}
             conc={bookGross && !bookGross.mixed && bookGross.gross ? { top1: bookGross.top1, top3: bookGross.top3, top1Name: bookGross.top1Name } : null} />
         </div>
         <div className="lg:col-span-3 min-w-0">
-          <SignalsPanel env={env} picks={oppPicks}
-            positions={posRows || []} orders={Array.isArray(orderRows) ? orderRows : []}
-            alerts={actionItems} navigateToTab={navigateToTab} />
+          <AllocationPanel env={env}
+            views={isUat ? null : allocViews}
+            total={isUat ? null : bookGross?.gross}
+            defCcy={bookGross?.ccy || 'USD'}
+            mixed={!isUat && !!bookGross?.mixed}
+            notes={{
+              market: 'market inferred from ticker',
+              asset: isSim ? 'instrument class per position' : 'strategy asset class',
+            }}
+            uatNode={isUat ? <UatCcyAlloc rows={uatCcyRows || []} /> : null} />
         </div>
       </div>
 
-      {/* ROW 2 — EXPLANATION: strategy performance (wide) + P&L drivers — equal-height cells */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-4 items-stretch">
+      {/* ROW 2 — EXPLANATION: P&L by strategy + winners/losers + what to buy */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,6fr)_minmax(0,3.5fr)_minmax(0,2.5fr)] gap-4 items-stretch">
         <div className="min-w-0">
           <StrategyPanel env={env} rows={posRows} stratPnl={stratPnl} bookCumPnl={st?.cum_pnl ?? null}
             win={win} onWin={onWin}
@@ -558,6 +543,11 @@ export const EnvBook = ({ env, win = 'all', onWin, limits, stratNames, onDataAsO
         </div>
         <div className="min-w-0">
           <DriversPanel env={env} rows={posRows} win={win} defCcy={'USD'} noDataText={driversNoData} />
+        </div>
+        <div className="min-w-0">
+          <SignalsPanel env={env} picks={oppPicks}
+            positions={posRows || []} orders={Array.isArray(orderRows) ? orderRows : []}
+            alerts={actionItems} navigateToTab={navigateToTab} />
         </div>
       </div>
 
