@@ -78,7 +78,7 @@ const PositionsHead = () => (
   </thead>
 );
 
-export const PositionsPanel = ({ env, rows, count, asOf, headTip, note, emptyText, defCcy, navigateToTab }) => {
+export const PositionsPanel = ({ env, rows, count, asOf, headTip, note, emptyText, defCcy, navigateToTab, bare = false }) => {
   const [page, setPage] = useState(0);
   const [strat, setStrat] = useState('all');
   const [sortK, setSortK] = useState('entry');
@@ -135,32 +135,33 @@ export const PositionsPanel = ({ env, rows, count, asOf, headTip, note, emptyTex
     </span>
   ) : null;
 
-  return (
-    <Panel title={<>Open Positions <EnvChip env={env} /></>} action={
-      <span className="flex items-center gap-3 flex-wrap justify-end">
-        <span className="text-[11px] text-slate-400" title={headTip}>{count != null ? `${count} open` : ''}{note ? ` · ${note}` : ''}</span>
-        <AsOf ts={asOf} />
-        {strategies.length > 1 && (
-          <select className={selectCl} value={strat} onChange={e => { setStrat(e.target.value); setPage(0); }} title="Filter by strategy">
-            <option value="all">All strategies</option>
-            {strategies.map(s => <option key={s} value={s}>{s}</option>)}
-          </select>
-        )}
-        <select className={selectCl} value={sortK} onChange={e => { setSortK(e.target.value); setPage(0); }} title="Sort rows">
-          {Object.entries(SORTS).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}
+  const controls = (
+    <span className="flex items-center gap-3 flex-wrap justify-end">
+      <span className="text-[11px] text-slate-400" title={headTip}>{count != null ? `${count} open` : ''}{note ? ` · ${note}` : ''}</span>
+      <AsOf ts={asOf} />
+      {strategies.length > 1 && (
+        <select className={selectCl} value={strat} onChange={e => { setStrat(e.target.value); setPage(0); }} title="Filter by strategy">
+          <option value="all">All strategies</option>
+          {strategies.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
-        {strategies.length > 1 && (
-          <button onClick={() => setGrouped(g => !g)}
-            className={`px-2.5 py-1 text-[12px] font-semibold rounded border ${grouped ? 'border-white/[0.25] text-white bg-white/[0.08]' : 'border-white/[0.10] text-slate-300 hover:bg-white/[0.06]'}`}
-            title="Group rows by strategy — collapsed subtotal headers; expand a group to see its rows">
-            Group: strategy
-          </button>
-        )}
-        {pager}
-        <LinkBtn onClick={() => navigateToTab('execution')}>Execution →</LinkBtn>
-      </span>
-    }>
-      {rows == null ? (
+      )}
+      <select className={selectCl} value={sortK} onChange={e => { setSortK(e.target.value); setPage(0); }} title="Sort rows">
+        {Object.entries(SORTS).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}
+      </select>
+      {strategies.length > 1 && (
+        <button onClick={() => setGrouped(g => !g)}
+          className={`px-2.5 py-1 text-[12px] font-semibold rounded border ${grouped ? 'border-white/[0.25] text-white bg-white/[0.08]' : 'border-white/[0.10] text-slate-300 hover:bg-white/[0.06]'}`}
+          title="Group rows by strategy — collapsed subtotal headers; expand a group to see its rows">
+          Group: strategy
+        </button>
+      )}
+      {pager}
+      <LinkBtn onClick={() => navigateToTab('execution')}>Execution →</LinkBtn>
+    </span>
+  );
+
+  const body = (
+      rows == null ? (
         <NoData>Loading…</NoData>
       ) : rows.length > 0 ? (
         <div className="overflow-x-auto">
@@ -204,7 +205,21 @@ export const PositionsPanel = ({ env, rows, count, asOf, headTip, note, emptyTex
         </div>
       ) : (
         <NoData>{emptyText}</NoData>
-      )}
+      ));
+
+  // bare: render without Panel chrome (used inside the merged dock tab).
+  if (bare) {
+    return (
+      <div>
+        <div className="flex items-center justify-end gap-3 flex-wrap px-4 pt-2">{controls}</div>
+        {body}
+      </div>
+    );
+  }
+
+  return (
+    <Panel title={<>Open Positions <EnvChip env={env} /></>} action={controls}>
+      {body}
     </Panel>
   );
 };

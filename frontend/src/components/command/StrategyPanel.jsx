@@ -63,7 +63,10 @@ const SectionHead = ({ label, count }) => (
   </tr>
 );
 
-export const StrategyPanel = ({ env, rows, stratPnl, bookCumPnl, riskBy, defCcy, navigateToTab, onSelectStrategy, noDataText }) => {
+const WIN_TURNS = [['7d', '7D'], ['1m', '1M'], ['3m', '3M'], ['ytd', 'YTD'], ['all', 'All']];
+const WIN_LABEL = { '7d': '7D', '1m': '1M', '3m': '3M', ytd: 'YTD', all: 'cum' };
+
+export const StrategyPanel = ({ env, rows, stratPnl, bookCumPnl, win = 'all', onWin, riskBy, defCcy, navigateToTab, onSelectStrategy, noDataText }) => {
   const groups = useMemo(() => {
     if (!rows && !stratPnl) return null;
     return buildStrategyRows({ posRows: rows || [], stratPnl, riskBy });
@@ -89,7 +92,17 @@ export const StrategyPanel = ({ env, rows, stratPnl, bookCumPnl, riskBy, defCcy,
   return (
     <Panel title={<>P&amp;L by Strategy <EnvChip env={env} /></>} action={
       <span className="flex items-center gap-3">
-        {recon && (
+        {onWin && (
+          <span className="flex items-center gap-0.5 p-0.5 rounded bg-white/[0.04] border border-white/[0.06]" title="Realized P&L window — authoritative SQL aggregate over closed trades in the window (exit date basis)">
+            {WIN_TURNS.map(([k, l]) => (
+              <button key={k} onClick={() => onWin(k)}
+                className={`px-1.5 py-0.5 rounded text-[10px] font-bold transition-colors ${win === k ? 'bg-white/[0.12] text-white' : 'text-slate-500 hover:text-slate-300'}`}>
+                {l}
+              </button>
+            ))}
+          </span>
+        )}
+        {recon && win === 'all' && (
           <span className={`text-[11px] ${recon.ok ? 'text-slate-500' : 'text-rose-300 font-bold'}`}
             title={recon.ok
               ? 'Σ per-strategy realized (full-ledger aggregate) reconciles exactly with the book cumulative realized P&L'
@@ -114,7 +127,7 @@ export const StrategyPanel = ({ env, rows, stratPnl, bookCumPnl, riskBy, defCcy,
                 <th className="text-right px-3 py-1.5">Open</th>
                 <th className="text-right px-3 py-1.5" title="Sum of market value over the strategy's open positions">Mkt value</th>
                 <th className="text-right px-3 py-1.5" title="Sum of unrealized P&L over open positions">Unrealized</th>
-                <th className="text-right px-3 py-1.5" title="Cumulative realized P&L — full closed-ledger aggregate per strategy">Realized · cum</th>
+                <th className="text-right px-3 py-1.5" title={win === 'all' ? 'Cumulative realized P&L — full closed-ledger aggregate per strategy' : `Realized P&L over the selected window (${WIN_LABEL[win]}) — closed trades by exit date`}>Realized · {WIN_LABEL[win]}</th>
                 <th className="text-left px-3 py-1.5" title="Strategy share of book unrealized P&L — percentage only when the book total is a meaningful positive base; signed currency amount otherwise">Contrib</th>
                 <th className="text-left px-4 py-1.5">Risk</th>
               </tr>

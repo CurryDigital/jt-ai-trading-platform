@@ -452,7 +452,7 @@ def _book_overview_sim_paper(db, exec_mode):
 # SIM/PAPER only — UAT/LIVE have no per-strategy round-trip ledger.
 # =============================================================================
 @router.get("/strategy-pnl")
-def get_strategy_pnl(book: str = "paper", db: Session = Depends(get_db)):
+def get_strategy_pnl(book: str = "paper", window: str = "all", db: Session = Depends(get_db)):
     if book == "paper_uat":
         book = "uat"
     if book not in ("sim", "paper"):
@@ -460,6 +460,23 @@ def get_strategy_pnl(book: str = "paper", db: Session = Depends(get_db)):
             status_code=400,
             detail="strategy-pnl is served for sim|paper only — UAT/LIVE have no per-strategy round-trip ledger",
         )
+    # Optional exit-date window for the Command page P&L-by-Strategy toggles.
+    # SQL-side FILTER (no row caps) so windowed sums stay authoritative.
+    _WINDOWS = {
+        "all": None,
+        "7d": "7 days",
+        "1m": "1 month",
+        "3m": "3 months",
+        "ytd": None,  # special-cased below
+    }
+    if window not in _WINDOWS:
+        raise HTTPException(status_code=400, detail=f"window must be one of {sorted(_WINDOWS)}")
+    if window == "ytd":
+        win_filter = "AND t.exit_date >= date_trunc('year', now())::date"
+    elif window == "all":
+        win_filter = ""
+    else:
+        win_filter = f"AND t.exit_date >= CURRENT_DATE - INTERVAL '{_WINDOWS[window]}'"
     exec_mode = "SIMULATION" if book == "sim" else "PAPER"
     rows = safe_query(db, f"""
         SELECT t.strategy_id, r.name,
@@ -474,9 +491,10 @@ def get_strategy_pnl(book: str = "paper", db: Session = Depends(get_db)):
           ON r.strategy_id = t.strategy_id AND r.execution_mode = '{exec_mode}'
         WHERE t.status = 'closed' AND (t.ticker IS NULL OR t.ticker != 'CASH')
         {_NS_EXCL}
+        {win_filter}
         GROUP BY t.strategy_id, r.name
         ORDER BY SUM(t.pnl) DESC NULLS LAST
-    """, label=f"strategy_pnl_{exec_mode}")
+    """, label=f"strategy_pnl_{exec_mode}_{window}")
 
     strategies = [{
         "strategy_id": r.strategy_id,

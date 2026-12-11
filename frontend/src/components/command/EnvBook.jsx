@@ -22,14 +22,14 @@
 //           (last 30 sessions, HKD) · orders /api/command/order-book
 //           (source=live) · fills /api/execution/trades?book=live
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { api, usePoll, fmtK, fmtKCcy, fmtPct, pnlCl } from '../../utils';
 import { sK, sCcy, tsTip } from './format';
 import { ENV_META } from './meta';
 import { Panel, NoData, AsOf, LinkBtn, HBar } from './shared';
 import { PerfPanel } from './PerfPanel';
 import { ExposurePanel, AllocBars } from './ExposurePanel';
-import { ActionsPanel } from './ActionsPanel';
+import { SignalsPanel } from './SignalsPanel';
 import { StrategyPanel } from './StrategyPanel';
 import { DriversPanel } from './DriversPanel';
 import { PositionsPanel } from './PositionsPanel';
@@ -51,6 +51,7 @@ export const EnvBook = ({ env, limits, stratNames, onDataAsOf, regimeFc, regimeC
   const [pnlMode, setPnlMode] = useState(null);
   const [uatAcct, setUatAcct] = useState(null);     // uat
   const [oppPicks, setOppPicks] = useState([]);
+  const [stratWin, setStratWin] = useState('all');  // P&L-by-Strategy window
   const [dockTab, setDockTab] = useState(null);     // null => auto default
 
   const isSim = env === 'sim', isPaper = env === 'paper', isUat = env === 'uat', isLive = env === 'live';
@@ -109,9 +110,20 @@ export const EnvBook = ({ env, limits, stratNames, onDataAsOf, regimeFc, regimeC
   // uat/live fills carry no per-fill P&L, so there is nothing to aggregate.
   usePoll(async () => {
     if (!isSim && !isPaper) return;
-    const res = await api.get(`/api/execution/strategy-pnl?book=${env}`);
+    const res = await api.get(`/api/execution/strategy-pnl?book=${env}&window=${stratWin}`);
     if (res) setStratPnl(res);
   }, 60000, 3200);
+
+  // Immediate refetch when the P&L-by-Strategy window toggle changes (the
+  // 60s poll above keeps the selected window fresh afterwards).
+  useEffect(() => {
+    (async () => {
+      if (!isSim && !isPaper) return;
+      const res = await api.get(`/api/execution/strategy-pnl?book=${env}&window=${stratWin}`);
+      if (res) setStratPnl(res);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stratWin, env]);
 
   usePoll(async () => {
     const res = await api.get('/api/command/pnl-by-mode');
@@ -440,11 +452,10 @@ export const EnvBook = ({ env, limits, stratNames, onDataAsOf, regimeFc, regimeC
   );
   const contextPane = <MarketContext fc={regimeFc} chg={regimeChg} />;
 
-  const hasOrders = Array.isArray(orderRows) && orderRows.length > 0;
-  const hasFills = Array.isArray(fillRows) && fillRows.length > 0;
   const orderCount = ordersUnsupported ? null : (Array.isArray(orderRows) ? orderRows.length : null);
-  const tab = dockTab ?? (hasOrders ? 'orders' : hasFills ? 'fills' : 'signals');
+  const tab = dockTab ?? 'positions';
   const dockTabs = [
+    { k: 'positions', label: 'Open Positions', count: posRows ? posRows.length : null, tip: 'What the book currently holds' },
     { k: 'orders', label: 'Working Orders', count: orderCount, tip: 'Orders placed but not yet executed' },
     { k: 'fills', label: 'Executed Trades', count: Array.isArray(fillRows) ? fillRows.length : null, tip: 'Completed trades (fills) — the trade history of this book' },
     { k: 'signals', label: 'Strategy Signals', count: null, tip: 'What the strategies are telling you to buy/sell next' },
@@ -463,9 +474,9 @@ export const EnvBook = ({ env, limits, stratNames, onDataAsOf, regimeFc, regimeC
             conc={bookGross && !bookGross.mixed && bookGross.gross ? { top1: bookGross.top1, top3: bookGross.top3, top1Name: bookGross.top1Name } : null} />
         </div>
         <div className="lg:col-span-3 min-w-0">
-          <ActionsPanel env={env} items={actionItems} facts={facts}
-            latestFills={Array.isArray(fillRows) ? fillRows.slice(0, 8) : []}
-            navigateToTab={navigateToTab} />
+          <SignalsPanel env={env} picks={oppPicks}
+            positions={posRows || []} orders={Array.isArray(orderRows) ? orderRows : []}
+            alerts={actionItems} navigateToTab={navigateToTab} />
         </div>
       </div>
 
@@ -473,6 +484,7 @@ export const EnvBook = ({ env, limits, stratNames, onDataAsOf, regimeFc, regimeC
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-4 items-stretch">
         <div className="min-w-0">
           <StrategyPanel env={env} rows={posRows} stratPnl={stratPnl} bookCumPnl={st?.cum_pnl ?? null}
+            win={stratWin} onWin={setStratWin}
             riskBy={riskBy} defCcy={'USD'}
             navigateToTab={navigateToTab} onSelectStrategy={onSelectStrategy} noDataText={stratNoData} />
         </div>
@@ -481,31 +493,31 @@ export const EnvBook = ({ env, limits, stratNames, onDataAsOf, regimeFc, regimeC
         </div>
       </div>
 
-      {/* ROW 3 — INVESTIGATION: full-width positions */}
-      <PositionsPanel env={env} rows={posRows}
-        count={posRows ? posRows.length : null}
-        asOf={positions?.as_of}
-        headTip={
-          isSim ? 'SIM book — consumption.portfolio_positions_current. Entry date leftmost (YYYY-MM-DD), newest first.'
-          : isPaper ? 'Paper book — /api/agents/paper/open-positions. Entry date leftmost (YYYY-MM-DD), newest first. Market value = qty × last px (native ccy).'
-          : isUat ? 'Live IBKR UAT paper-account portfolio (ib.portfolio()). Entry price = IBKR average cost. No entry dates served — rows keep gateway order.'
-          : 'Live book — /api/positions/live (ibkr_snapshot). Entry = earliest FIFO open lot from the DUP825942 fills ledger (gold.paper_uat_fills), as-of the snapshot row.'
-        }
-        note={isUat ? 'no entry dates served' : null}
-        emptyText={
-          isSim ? 'SIM book flat — 0 open positions'
-          : isPaper ? 'No open positions in the paper book'
-          : isUat ? (positions && positions.connected === false
-              ? 'UAT session disconnected — positions unavailable (PENDING). Reconnect from Execution ▸ UAT.'
-              : `UAT book flat — 0 open positions at the gateway${positions?.as_of ? ` (as of ${tsTip(positions.as_of)})` : ''}`)
-          : 'Live book flat — 0 open positions in the snapshot'
-        }
-        defCcy={'USD'}
-        navigateToTab={navigateToTab} />
-
-      {/* ROW 4 — ACTIVITY (secondary): Orders | Fills | Signals | Context */}
+      {/* ROW 3 — POSITIONS & ACTIVITY (merged): Open Positions | Working
+          Orders | Executed Trades | Strategy Signals | Market Context */}
       <ActivityDock tab={tab} onTab={setDockTab} tabs={dockTabs}>
-        {tab === 'orders' ? ordersPane : tab === 'fills' ? fillsPane : tab === 'signals' ? signalsPane : contextPane}
+        {tab === 'positions' ? (
+          <PositionsPanel bare env={env} rows={posRows}
+            count={posRows ? posRows.length : null}
+            asOf={positions?.as_of}
+            headTip={
+              isSim ? 'SIM book — consumption.portfolio_positions_current. Entry date leftmost (YYYY-MM-DD), newest first.'
+              : isPaper ? 'Paper book — /api/agents/paper/open-positions. Entry date leftmost (YYYY-MM-DD), newest first. Market value = qty × last px (native ccy).'
+              : isUat ? 'Live IBKR UAT paper-account portfolio (ib.portfolio()). Entry price = IBKR average cost. No entry dates served — rows keep gateway order.'
+              : 'Live book — /api/positions/live (ibkr_snapshot). Entry = earliest FIFO open lot from the DUP825942 fills ledger (gold.paper_uat_fills), as-of the snapshot row.'
+            }
+            note={isUat ? 'no entry dates served' : null}
+            emptyText={
+              isSim ? 'SIM book flat — 0 open positions'
+              : isPaper ? 'No open positions in the paper book'
+              : isUat ? (positions && positions.connected === false
+                  ? 'UAT session disconnected — positions unavailable (PENDING). Reconnect from Execution ▸ UAT.'
+                  : `UAT book flat — 0 open positions at the gateway${positions?.as_of ? ` (as of ${tsTip(positions.as_of)})` : ''}`)
+              : 'Live book flat — 0 open positions in the snapshot'
+            }
+            defCcy={'USD'}
+            navigateToTab={navigateToTab} />
+        ) : tab === 'orders' ? ordersPane : tab === 'fills' ? fillsPane : tab === 'signals' ? signalsPane : contextPane}
       </ActivityDock>
     </>
   );

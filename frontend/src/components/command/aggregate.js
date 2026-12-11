@@ -380,15 +380,39 @@ export async function fetchOpportunities() {
       direction: top.direction || null,
       price: top.price ?? null,
       changePct: top.change_pct ?? null,
+      backing: (top.families || []).length || 1,
       strategyName: fam?.strategy_name || null,
       reason: note || (fam ? `${fam.label} family signal` : `${MARKET_LABEL[mkt] || mkt} BUY signal`),
     });
   }
   picks.sort((a, b) => (b.potential ?? -1) - (a.potential ?? -1));
-  const top3 = picks.slice(0, 3);
-  const dates = top3.length
-    ? await api.get(`/api/command/signal-freshness?tickers=${top3.map(p => encodeURIComponent(p.ticker)).join(',')}`)
+  const top5 = picks.slice(0, 5);
+  const dates = top5.length
+    ? await api.get(`/api/command/signal-freshness?tickers=${top5.map(p => encodeURIComponent(p.ticker)).join(',')}`)
     : null;
   const dateMap = dates?.dates || {};
-  return top3.map(p => ({ ...p, signalDate: dateMap[p.ticker.toUpperCase()] || null }));
+
+  // 3M / YTD price moves — derived from the daily-close chart served per
+  // ticker (silver.unified_prices via /api/stocks/{ticker}). Frontend-derived,
+  // null when no chart exists (e.g. non-stock universes). Percent units.
+  const enriched = await Promise.all(top5.map(async (p) => {
+    let ytdPct = null, m3Pct = null;
+    const det = await api.get(`/api/stocks/${encodeURIComponent(p.ticker)}?timeframe=ytd`);
+    const rows = det?.chart_data;
+    if (Array.isArray(rows) && rows.length >= 2) {
+      const last = rows[rows.length - 1];
+      const lastPx = last?.price, lastDate = new Date(`${last.date}T00:00:00Z`);
+      if (lastPx > 0 && !isNaN(lastDate)) {
+        const yearStart = `${lastDate.getUTCFullYear()}-01-01`;
+        const firstOfYear = rows.find(r => r.date >= yearStart && r.price > 0);
+        if (firstOfYear) ytdPct = (lastPx / firstOfYear.price - 1) * 100;
+        const m3cutoff = new Date(lastDate.getTime() - 91 * 86400000);
+        const past = [...rows].reverse().find(r => new Date(`${r.date}T00:00:00Z`) <= m3cutoff && r.price > 0);
+        if (past) m3Pct = (lastPx / past.price - 1) * 100;
+      }
+    }
+    return { ...p, ytdPct, m3Pct };
+  }));
+
+  return enriched.map(p => ({ ...p, signalDate: dateMap[p.ticker.toUpperCase()] || null }));
 }
