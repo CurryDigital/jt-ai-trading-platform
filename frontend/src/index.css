@@ -1,6 +1,12 @@
 @import "tailwindcss";
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 
+/* CSS-first theme tokens (Tailwind v4 @theme — replaces tailwind.config.js) */
+@theme {
+  --color-trading-dark: #0f172a;
+  --color-trading-card: #1e293b;
+}
+
 :root {
   /* Brand */
   --primary: #3b82f6;
