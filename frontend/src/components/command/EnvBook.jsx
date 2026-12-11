@@ -24,7 +24,7 @@
 
 import React, { useMemo, useState, useEffect } from 'react';
 import { api, usePoll, fmtK, fmtKCcy, fmtPct, pnlCl } from '../../utils';
-import { sK, sCcy, tsTip } from './format';
+import { sK, sCcy, tsTip, winStart, WIN_LABEL } from './format';
 import { ENV_META } from './meta';
 import { Panel, NoData, AsOf, LinkBtn, HBar } from './shared';
 import { PerfPanel } from './PerfPanel';
@@ -41,7 +41,7 @@ import {
   normPositions, normFills, normOrders, fetchOpportunities,
 } from './aggregate';
 
-export const EnvBook = ({ env, limits, stratNames, onDataAsOf, regimeFc, regimeChg, navigateToTab, onSelectStrategy }) => {
+export const EnvBook = ({ env, win = 'all', onWin, limits, stratNames, onDataAsOf, regimeFc, regimeChg, navigateToTab, onSelectStrategy }) => {
   const [bookOv, setBookOv] = useState(null);       // sim/paper
   const [positions, setPositions] = useState(null); // raw payload per env
   const [orders, setOrders] = useState(null);
@@ -51,7 +51,6 @@ export const EnvBook = ({ env, limits, stratNames, onDataAsOf, regimeFc, regimeC
   const [pnlMode, setPnlMode] = useState(null);
   const [uatAcct, setUatAcct] = useState(null);     // uat
   const [oppPicks, setOppPicks] = useState([]);
-  const [stratWin, setStratWin] = useState('all');  // P&L-by-Strategy window
   const [dockTab, setDockTab] = useState(null);     // null => auto default
 
   const isSim = env === 'sim', isPaper = env === 'paper', isUat = env === 'uat', isLive = env === 'live';
@@ -110,7 +109,7 @@ export const EnvBook = ({ env, limits, stratNames, onDataAsOf, regimeFc, regimeC
   // uat/live fills carry no per-fill P&L, so there is nothing to aggregate.
   usePoll(async () => {
     if (!isSim && !isPaper) return;
-    const res = await api.get(`/api/execution/strategy-pnl?book=${env}&window=${stratWin}`);
+    const res = await api.get(`/api/execution/strategy-pnl?book=${env}&window=${win}`);
     if (res) setStratPnl(res);
   }, 60000, 3200);
 
@@ -119,11 +118,11 @@ export const EnvBook = ({ env, limits, stratNames, onDataAsOf, regimeFc, regimeC
   useEffect(() => {
     (async () => {
       if (!isSim && !isPaper) return;
-      const res = await api.get(`/api/execution/strategy-pnl?book=${env}&window=${stratWin}`);
+      const res = await api.get(`/api/execution/strategy-pnl?book=${env}&window=${win}`);
       if (res) setStratPnl(res);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stratWin, env]);
+  }, [win, env]);
 
   usePoll(async () => {
     const res = await api.get('/api/command/pnl-by-mode');
@@ -248,17 +247,42 @@ export const EnvBook = ({ env, limits, stratNames, onDataAsOf, regimeFc, regimeC
     if (isSim || isPaper) {
       const acct = isPaper ? paperAcct : null;
       const unreal = isPaper ? acct?.open_pnl : simUnreal;
+      // Global window: hero switches to the SQL-windowed realized aggregate
+      // (strategy-pnl?window=), curve is filtered to the window and rebased
+      // from the window's opening level (frontend-derived, labeled).
+      const winActive = win !== 'all';
+      let winCurve = curve, winNote = 'YTD · realized · USD';
+      let winEmpty = bookOv == null ? 'Loading book…' : `No realized P&L this year in the ${ENV_META[env].badge} book`;
+      if (winActive) {
+        const start = winStart(win);
+        const pts = curve || [];
+        const inWin = pts.filter(p => p.d >= start);
+        const basePt = [...pts].reverse().find(p => p.d < start);
+        const base = basePt ? basePt.equity : (inWin[0]?.equity ?? 0);
+        winCurve = inWin.map(p => ({ d: p.d, equity: p.equity - base }));
+        winNote = `${WIN_LABEL[win]} · realized · USD`;
+        winEmpty = `No closed trades in the last ${WIN_LABEL[win]} window`;
+      }
+      const winRealized = stratPnl?.total_cum_pnl;
       return {
-        footnote: `Cumulative realized P&L, ${ENV_META[env].badge} book ledger (USD) — /api/execution/book-overview. Curve: daily cumulative realized, year to date.`,
-        curve, curveNote: 'YTD · realized · USD',
-        curveEmpty: bookOv == null ? 'Loading book…' : `No realized P&L this year in the ${ENV_META[env].badge} book`,
-        focal: {
+        footnote: `Cumulative realized P&L, ${ENV_META[env].badge} book ledger (USD) — /api/execution/book-overview. Curve: daily cumulative realized, year to date.${winActive ? ` Window ${WIN_LABEL[win]}: hero = SQL aggregate over closed trades by exit date (strategy-pnl); curve rebased from window start (frontend-derived).` : ''}`,
+        curve: winCurve, curveNote: winNote,
+        curveEmpty: winEmpty,
+        focal: winActive ? {
+          label: `Realized · ${WIN_LABEL[win]} · USD`,
+          tip: `Realized P&L over the last ${WIN_LABEL[win]} — closed trades by exit date (SQL windowed aggregate; "All" shows the full ledger)`,
+          value: winRealized != null ? sK(winRealized) : '—',
+        } : {
           label: 'Cumulative · realized · all time · USD',
           tip: `All-time cumulative realized P&L, ${ENV_META[env].badge} book (USD)`,
           value: st?.cum_pnl != null ? sK(st.cum_pnl) : '—',
         },
-        focalCl: st?.cum_pnl != null ? pnlCl(st.cum_pnl) : 'text-slate-600',
-        focalSub: st ? `YTD ${st.ytd_pnl != null ? sK(st.ytd_pnl) : '—'} · ${st.closed_trades ?? 0} closed · WR ${st.win_rate ?? '—'}%` : null,
+        focalCl: winActive
+          ? (winRealized != null ? pnlCl(winRealized) : 'text-slate-600')
+          : (st?.cum_pnl != null ? pnlCl(st.cum_pnl) : 'text-slate-600'),
+        focalSub: winActive
+          ? (stratPnl ? `${stratPnl.total_closed ?? 0} closed in window` : null)
+          : (st ? `YTD ${st.ytd_pnl != null ? sK(st.ytd_pnl) : '—'} · ${st.closed_trades ?? 0} closed · WR ${st.win_rate ?? '—'}%` : null),
         secondaries: [
           { label: 'Today · realized · USD', tip: "Realized P&L from today's exits (USD)", value: st?.today ? sK(st.today.pnl) : '—', valueCl: st?.today ? pnlCl(st.today.pnl) : 'text-slate-600', sub: st?.today ? `${st.today.trades} exit${st.today.trades === 1 ? '' : 's'}` : 'no exits today' },
           { label: 'Unrealized · open · USD', tip: isPaper ? 'Open P&L, paper book (consumption.account_summary)' : 'Sum of unrealized P&L over open SIM positions (USD)', value: unreal != null ? sK(unreal) : '—', valueCl: unreal != null ? pnlCl(unreal) : 'text-slate-600', sub: posRows ? `over ${posRows.length} open` : null },
@@ -484,12 +508,12 @@ export const EnvBook = ({ env, limits, stratNames, onDataAsOf, regimeFc, regimeC
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-4 items-stretch">
         <div className="min-w-0">
           <StrategyPanel env={env} rows={posRows} stratPnl={stratPnl} bookCumPnl={st?.cum_pnl ?? null}
-            win={stratWin} onWin={setStratWin}
+            win={win} onWin={onWin}
             riskBy={riskBy} defCcy={'USD'}
             navigateToTab={navigateToTab} onSelectStrategy={onSelectStrategy} noDataText={stratNoData} />
         </div>
         <div className="min-w-0">
-          <DriversPanel env={env} rows={posRows} defCcy={'USD'} noDataText={driversNoData} />
+          <DriversPanel env={env} rows={posRows} win={win} defCcy={'USD'} noDataText={driversNoData} />
         </div>
       </div>
 

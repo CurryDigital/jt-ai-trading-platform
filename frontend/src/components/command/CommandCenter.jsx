@@ -66,6 +66,7 @@ export const CommandCenter = ({ navigateToTab, onSelectStrategy }) => {
   };
 
   const [limits, setLimits] = useState(null);
+  const [win, setWin] = useState('all'); // global realized-P&L window (sim/paper)
   const [sess, setSess] = useState(null); // { env, res } — env-tagged
   const [dataAsOf, setDataAsOf] = useState(null);
   const [regimeFc, setRegimeFc] = useState(null);
@@ -122,12 +123,12 @@ export const CommandCenter = ({ navigateToTab, onSelectStrategy }) => {
   return (
     <div className="space-y-4">
       {/* ROW 0 — status header (env selector, HALT, session, freshness, clocks) */}
-      <StatusBar env={env} onEnv={setEnv} limits={limits} sess={sess} dataAsOf={dataAsOf} />
+      <StatusBar env={env} onEnv={setEnv} win={win} onWin={setWin} limits={limits} sess={sess} dataAsOf={dataAsOf} />
 
       {/* ROWS 1–4 — environment-scoped analytical workspace. key={env}
           remounts on switch so every section refetches from the selected
           environment and no stale figure can linger. */}
-      <EnvBook key={env} env={env} limits={limits} stratNames={stratNames}
+      <EnvBook key={env} env={env} win={win} onWin={setWin} limits={limits} stratNames={stratNames}
         onDataAsOf={setDataAsOf} regimeFc={regimeFc} regimeChg={regimeChg}
         navigateToTab={navigateToTab} onSelectStrategy={onSelectStrategy} />
     </div>

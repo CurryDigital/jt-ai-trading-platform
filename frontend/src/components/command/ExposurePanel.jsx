@@ -4,22 +4,37 @@ import React from 'react';
 import { fmtKCcy } from '../../utils';
 import { Panel, EnvChip, Stat, HBar } from './shared';
 
-// Strategy-allocation bars: top five plus a single "Other" roll-up.
+// Strategy allocation: one stacked 100% bar with a colored segment per
+// strategy, legend below. Top five plus a single "Other" roll-up.
+export const ALLOC_PALETTE = ['#60a5fa', '#a78bfa', '#34d399', '#fbbf24', '#f472b6', '#64748b'];
+
 export const AllocBars = ({ rows, total, defCcy, label = 'strategy' }) => {
   if (!rows || rows.length === 0 || !total) return null;
   const top = rows.slice(0, 5);
   const restSum = rows.slice(5).reduce((s, r) => s + r.value, 0);
   const items = restSum > 0 ? [...top, { name: `Other · ${rows.length - 5} more`, value: restSum }] : top;
   return (
-    <div className="space-y-1.5">
-      {items.map(a => (
-        <div key={a.name} className="flex items-center gap-2.5" title={`${a.name}: ${fmtKCcy(a.value, defCcy)} of ${fmtKCcy(total, defCcy)} gross open market value (${(a.value / total * 100).toFixed(1)}%)`}>
-          <span className="w-[132px] flex-none text-[11px] leading-tight text-slate-300 line-clamp-2">{a.name}</span>
-          <span className="flex-1"><HBar pct={a.value / total * 100} /></span>
-          <span className="flex-none font-mono text-[11px] text-slate-300 w-[38px] text-right">{(a.value / total * 100).toFixed(0)}%</span>
-        </div>
-      ))}
-      <div className="text-[11px] text-slate-500">share of gross open market value, by {label}</div>
+    <div>
+      <div className="flex h-3 w-full rounded-full overflow-hidden" role="img"
+        aria-label={items.map(a => `${a.name} ${(a.value / total * 100).toFixed(0)}%`).join(', ')}>
+        {items.map((a, i) => (
+          <div key={a.name} className="h-full border-r border-[#0c1018] last:border-r-0"
+            style={{ width: `${Math.max(0.75, a.value / total * 100)}%`, background: ALLOC_PALETTE[i % ALLOC_PALETTE.length], opacity: 0.85 }}
+            title={`${a.name}: ${fmtKCcy(a.value, defCcy)} of ${fmtKCcy(total, defCcy)} gross open market value (${(a.value / total * 100).toFixed(1)}%)`} />
+        ))}
+      </div>
+      <div className="mt-2.5 space-y-1">
+        {items.map((a, i) => (
+          <div key={a.name} className="flex items-center gap-2.5"
+            title={`${a.name}: ${fmtKCcy(a.value, defCcy)} (${(a.value / total * 100).toFixed(1)}%)`}>
+            <span className="w-2 h-2 rounded-sm flex-none" style={{ background: ALLOC_PALETTE[i % ALLOC_PALETTE.length] }} />
+            <span className="flex-1 min-w-0 text-[11px] leading-tight text-slate-300 truncate">{a.name}</span>
+            <span className="flex-none font-mono text-[11px] text-slate-400">{fmtKCcy(a.value, defCcy)}</span>
+            <span className="flex-none font-mono text-[11px] font-bold text-slate-200 w-[36px] text-right">{(a.value / total * 100).toFixed(0)}%</span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 text-[11px] text-slate-500">share of gross open market value, by {label}</div>
     </div>
   );
 };

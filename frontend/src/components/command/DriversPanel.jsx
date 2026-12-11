@@ -41,7 +41,7 @@ const DriverRow = ({ d, maxAbs, defCcy }) => {
   );
 };
 
-export const DriversPanel = ({ env, rows, defCcy, noDataText }) => {
+export const DriversPanel = ({ env, rows, win = 'all', defCcy, noDataText }) => {
   const content = useMemo(() => driverSegments(rows, defCcy), [rows, defCcy]);
 
   const renderSeg = (seg) => {
@@ -69,7 +69,7 @@ export const DriversPanel = ({ env, rows, defCcy, noDataText }) => {
 
   return (
     <Panel title={<>Open Positions — Winners &amp; Losers <EnvChip env={env} /></>} action={
-      <span className="text-[11px] text-slate-500" title="Your open positions ranked by unrealized (mark-to-market) P&L — which holdings are making or losing you money right now. This is NOT daily attribution — no daily per-instrument P&L series is served.">who's making / losing money right now ⓘ</span>
+      <span className="text-[11px] text-slate-500" title="Your open positions ranked by unrealized (mark-to-market) P&L — which holdings are making or losing you money right now. This is NOT daily attribution — no daily per-instrument P&L series is served.">{win !== 'all' ? 'live snapshot · window applies to realized only' : "who's making / losing money right now ⓘ"}</span>
     }>
       <div className="px-4 py-3">
         {noDataText ? <span className="text-[13px] text-slate-500">{noDataText}</span>
