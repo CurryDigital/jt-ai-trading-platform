@@ -7,7 +7,7 @@
 
 import React, { useMemo } from 'react';
 import { fmtKCcy, pnlCl } from '../../utils';
-import { Panel, EnvChip, NoData, HBar, LinkBtn } from './shared';
+import { Panel, EnvChip, NoData, HBiv, LinkBtn } from './shared';
 import { sK, sCcy } from './format';
 import { SEV_TAG } from './meta';
 import { buildStrategyRows, contribution, reconcileRealized } from './aggregate';
@@ -19,7 +19,7 @@ const StratRow = ({ g, defCcy, totalUn, onSelectStrategy }) => {
       <td className="px-4 py-1.5 max-w-[220px] truncate" title={g.name ? `${g.name} — open strategy detail` : 'No strategy attribution for these rows'}>
         {g.id ? (
           <button onClick={() => onSelectStrategy?.(g.id)}
-            className="text-[12px] font-bold text-blue-400 hover:text-blue-300 truncate max-w-full" title={`${g.name} — open strategy detail`}>
+            className="text-[12px] font-bold text-slate-200 hover:text-blue-300 hover:underline underline-offset-2 decoration-blue-400/50 transition-colors truncate max-w-full text-left" title={`${g.name} — open strategy detail`}>
             {g.name}
           </button>
         ) : (
@@ -36,7 +36,7 @@ const StratRow = ({ g, defCcy, totalUn, onSelectStrategy }) => {
       <td className="px-3 py-1.5 w-[110px]">
         {contrib.mode === 'pct' ? (
           <span className="flex items-center gap-1.5" title="Unrealized contribution: strategy unrealized ÷ book unrealized (open positions)">
-            <span className="w-[56px]"><HBar pct={Math.abs(contrib.pct)} /></span>
+            <span className="w-[72px]"><HBiv pct={contrib.pct} max={100} /></span>
             <span className={`font-mono text-[11px] ${pnlCl(contrib.pct)}`}>{contrib.pct >= 0 ? '+' : ''}{contrib.pct.toFixed(0)}%</span>
           </span>
         ) : contrib.mode === 'amount' ? (

@@ -13,8 +13,8 @@ export const AllocBars = ({ rows, total, defCcy, label = 'strategy' }) => {
   return (
     <div className="space-y-1.5">
       {items.map(a => (
-        <div key={a.name} className="flex items-center gap-2" title={`${a.name}: ${fmtKCcy(a.value, defCcy)} of ${fmtKCcy(total, defCcy)} gross open market value (${(a.value / total * 100).toFixed(1)}%)`}>
-          <span className="w-[120px] flex-none text-[12px] text-slate-300 truncate">{a.name}</span>
+        <div key={a.name} className="flex items-center gap-2.5" title={`${a.name}: ${fmtKCcy(a.value, defCcy)} of ${fmtKCcy(total, defCcy)} gross open market value (${(a.value / total * 100).toFixed(1)}%)`}>
+          <span className="w-[132px] flex-none text-[11px] leading-tight text-slate-300 line-clamp-2">{a.name}</span>
           <span className="flex-1"><HBar pct={a.value / total * 100} /></span>
           <span className="flex-none font-mono text-[11px] text-slate-300 w-[38px] text-right">{(a.value / total * 100).toFixed(0)}%</span>
         </div>
@@ -32,7 +32,7 @@ export const ExposurePanel = ({ env, stats, alloc, dd, util, conc }) => (
     <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 px-4 py-3">
       {stats.map(s => <Stat key={s.label} {...s} />)}
       {dd != null && (
-        <Stat label={dd.label} value={dd.value} valueCl="text-slate-100" tip={dd.tip} sub={dd.sub} />
+        <Stat label={dd.label} value={dd.value} valueCl={dd.valueCl || 'text-slate-100'} tip={dd.tip} sub={dd.sub} />
       )}
       {conc && (
         <Stat label="Concentration" value={conc.top1 != null ? `${conc.top1.toFixed(0)}% / ${conc.top3?.toFixed(0) ?? '—'}%` : '—'}

@@ -65,7 +65,7 @@ describe('StrategyPanel (v7.1)', () => {
     ];
     const { container } = render(<StrategyPanel {...baseProps} rows={rows} stratPnl={null} bookCumPnl={null} />);
     expect(container.textContent).not.toMatch(/\d+%/);
-    expect(container.textContent).toContain('$-200');
+    expect(container.textContent).toContain('-$200');
   });
 
   it('links each strategy row to its detail page via onSelectStrategy', () => {

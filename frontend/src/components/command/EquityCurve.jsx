@@ -69,7 +69,11 @@ export function EquityCurve({ data, color, height = 200, emptyLabel = 'No histor
           <line x1={margin.left} y1={y(0)} x2={margin.left + plotW} y2={y(0)} stroke="rgba(255,255,255,0.30)" strokeWidth="1" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
         )}
         <polygon points={area} fill={`url(#${id})`} />
-        <polyline points={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        <polyline points={line} fill="none" stroke={color} strokeWidth="2.25" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        {/* End-point marker: the latest value anchors the series visually */}
+        <circle cx={x(values.length - 1)} cy={y(values[values.length - 1])} r="3.5" fill={color} stroke="#0c1018" strokeWidth="1.5">
+          <animate attributeName="opacity" values="1;0.55;1" dur="2.4s" repeatCount="indefinite" />
+        </circle>
         <line x1={margin.left} y1={margin.top} x2={margin.left} y2={margin.top + plotH} stroke="rgba(255,255,255,0.15)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
         <line x1={margin.left} y1={margin.top + plotH} x2={margin.left + plotW} y2={margin.top + plotH} stroke="rgba(255,255,255,0.15)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
         {yTicks.map((v, i) => (

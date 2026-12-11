@@ -209,6 +209,7 @@ export const EnvBook = ({ env, limits, stratNames, onDataAsOf, regimeFc, regimeC
       return {
         label: 'Realized P&L drawdown',
         value: fmtK(dd),
+        valueCl: dd < 0 ? 'text-rose-400' : 'text-emerald-400',
         sub: 'YTD · realized curve',
         tip: `Peak-to-trough of the cumulative REALIZED P&L curve shown in Performance (year to date, USD, frontend-derived from the displayed series). This is NOT portfolio max drawdown — no ${ENV_META[env].badge} NAV/equity history is served.`,
       };

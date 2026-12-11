@@ -82,7 +82,7 @@ describe('StrategyDetail parallel SIM/PAPER layout', () => {
 
     // PAPER column, same initial view, no click
     expect(screen.getByText('16.7%')).toBeTruthy();          // win rate
-    expect(screen.getAllByText('$-6.6K').length).toBeGreaterThanOrEqual(1); // net P&L (stats + curve header)
+    expect(screen.getAllByText('-$6.6K').length).toBeGreaterThanOrEqual(1); // net P&L (stats + curve header)
     expect(screen.getByText('0.34')).toBeTruthy();           // profit factor
     expect(screen.getByText('20.8d')).toBeTruthy();          // avg hold
 
@@ -128,7 +128,7 @@ describe('StrategyDetail parallel SIM/PAPER layout', () => {
     }
 
     // Metrics unavailable for a book keep their slot as '—', never fabricated
-    expect(cols[0].textContent).not.toContain('$-6.6K'); // paper P&L never leaks into the SIM column
+    expect(cols[0].textContent).not.toContain('-$6.6K'); // paper P&L never leaks into the SIM column
     expect(cols[1].textContent).not.toContain('+55.8%'); // SIM return never leaks into the PAPER column
 
     // No combined Δ comparison column anywhere
@@ -141,9 +141,9 @@ describe('StrategyDetail parallel SIM/PAPER layout', () => {
     const { container, unmount } = render(<StrategyDetail strategyId="ETF_Multi_Asset_Tactical_Allocation" onBack={() => {}} />);
     await screen.findByText('63.9%');
 
-    // Paper curve endpoint chip = last cum_pnl = KPI Net P&L ($-6.6K) —
+    // Paper curve endpoint chip = last cum_pnl = KPI Net P&L (-$6.6K) —
     // appears in the stats panel AND the curve header, so at least 2 matches.
-    expect(screen.getAllByText('$-6.6K').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('-$6.6K').length).toBeGreaterThanOrEqual(2);
     unmount();
 
     // No monthly series → explicit unavailable state, never a fabricated curve

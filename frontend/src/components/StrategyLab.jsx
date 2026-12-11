@@ -278,10 +278,10 @@ const StrategyLab = ({ onOpen }) => {
             <button
               key={ac.id}
               onClick={() => setActiveAssetClass(ac.id)}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded text-[10px] font-bold whitespace-nowrap transition-colors ${activeAssetClass === ac.id ? 'bg-white/[0.08] text-white' : 'text-slate-400 hover:text-slate-200'}`}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded text-[10px] font-bold whitespace-nowrap transition-colors ${activeAssetClass === ac.id ? 'bg-white/[0.08] text-white' : count === 0 ? 'text-slate-600 hover:text-slate-400' : 'text-slate-400 hover:text-slate-200'}`}
             >
               {ac.label}
-              <span className={`px-1.5 py-0.5 rounded text-[9px] ${activeAssetClass === ac.id ? 'bg-white/20' : 'bg-slate-800'}`}>{count}</span>
+              <span className={`px-1.5 py-0.5 rounded text-[9px] ${activeAssetClass === ac.id ? 'bg-white/20' : count === 0 ? 'bg-slate-800/50 text-slate-600' : 'bg-slate-800'}`}>{count}</span>
             </button>
           );
         })}
@@ -332,7 +332,7 @@ const StrategyLab = ({ onOpen }) => {
       ) : (
         <div className="jt-surface-strong overflow-x-auto">
           <table className="w-full text-[11px]">
-            <thead className="text-[9px] font-black text-slate-500 uppercase tracking-wide border-b border-white/[0.08]">
+            <thead className="text-[10px] font-bold text-slate-400 uppercase tracking-wide border-b border-white/[0.08] bg-white/[0.02]">
               <tr>
                 <th className="text-left p-2.5">Strategy</th>
                 <th className="text-center p-2.5">Class</th>
@@ -368,7 +368,7 @@ const StrategyLab = ({ onOpen }) => {
                                 title={`${s.paper_skip_count} BUY signal${s.paper_skip_count === 1 ? '' : 's'} not filled in the paper book — click for the per-ticker reasons`}
                               >{s.paper_skip_count} unfilled {isExpanded ? '▴' : '▾'}</button>
                             )}</div>
-                            <div className="text-[9px] text-slate-500">{s.id}</div>
+                            <div className="text-[9px] font-mono text-slate-400">{s.id}</div>
                             {halted && halted.reason && (
                               <div className="text-[9px] text-slate-500 mt-0.5 max-w-[340px] truncate" title={halted.reason}>{halted.reason}</div>
                             )}

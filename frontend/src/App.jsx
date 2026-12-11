@@ -775,14 +775,14 @@ export default function App() {
 
   // Block UI behind auth gate when enabled
   if (!authChecked) return (
-    <div className="min-h-screen bg-[#05070a] flex items-center justify-center">
+    <div className="min-h-screen bg-[#06090f] flex items-center justify-center">
       <div className="w-3 h-3 border-2 border-slate-700 border-t-blue-500 rounded-full animate-spin" />
     </div>
   );
   if (authEnabled && !authed) return <LoginPage onLogin={handleLogin} />;
 
   if (loading) return (
-    <div className="min-h-screen bg-[#05070a] flex items-center justify-center">
+    <div className="min-h-screen bg-[#06090f] flex items-center justify-center">
       <div className="text-slate-500 flex flex-col items-center gap-3">
         <div className="w-8 h-8 rounded-md bg-gradient-to-br from-blue-500 to-violet-600 flex items-center justify-center text-[10px] font-black text-white animate-pulse">JT</div>
         <div className="flex items-center gap-2">
@@ -794,9 +794,9 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen bg-[#05070a] text-white font-sans">
+    <div className="min-h-screen bg-[#06090f] text-white font-sans">
       {/* Top bar — compact, dense */}
-      <header className="fixed top-0 left-0 right-0 z-40 border-b border-white/[0.05] bg-[#05070a]/85 backdrop-blur-xl">
+      <header className="fixed top-0 left-0 right-0 z-40 border-b border-white/[0.05] bg-[#06090f]/80 backdrop-blur-xl">
         <div className="flex items-center justify-between px-3 h-10 max-w-[1800px] mx-auto">
           <div className="flex items-center gap-3">
             {/* Logo */}
@@ -816,7 +816,7 @@ export default function App() {
                   onClick={() => navigateToTab(n.id)}
                   className={`flex items-center gap-1.5 px-2 py-1 rounded text-[11px] font-semibold transition-all relative ${
                     currentTab === n.id
-                      ? 'bg-white/[0.08] text-white'
+                      ? 'bg-blue-500/15 text-white ring-1 ring-blue-400/30 shadow-[0_0_12px_rgba(59,130,246,0.15)]'
                       : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]'
                   }`}
                   title={`${n.label} (${n.key})`}
