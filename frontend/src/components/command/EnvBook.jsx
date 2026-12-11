@@ -453,8 +453,8 @@ export const EnvBook = ({ env, limits, stratNames, onDataAsOf, regimeFc, regimeC
 
   return (
     <>
-      {/* ROW 1 — BOOK OVERVIEW (5/4/3) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      {/* ROW 1 — BOOK OVERVIEW (5/4/3) — cells stretch to equal height; Panel fills via h-full */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         <div className="lg:col-span-5 min-w-0"><PerfPanel env={env} {...perfProps} /></div>
         <div className="lg:col-span-4 min-w-0">
           <ExposurePanel env={env} stats={exposureStats} alloc={allocNode}
@@ -469,8 +469,8 @@ export const EnvBook = ({ env, limits, stratNames, onDataAsOf, regimeFc, regimeC
         </div>
       </div>
 
-      {/* ROW 2 — EXPLANATION: strategy performance (wide) + P&L drivers */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-4 items-start">
+      {/* ROW 2 — EXPLANATION: strategy performance (wide) + P&L drivers — equal-height cells */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-4 items-stretch">
         <div className="min-w-0">
           <StrategyPanel env={env} rows={posRows} stratPnl={stratPnl} bookCumPnl={st?.cum_pnl ?? null}
             riskBy={riskBy} defCcy={'USD'}

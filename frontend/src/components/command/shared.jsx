@@ -15,12 +15,12 @@ export const LinkBtn = ({ children, onClick }) => (
 // Panel — section headings are primary readability targets: 13px bold,
 // high-contrast slate-200 (v7.1 readability pass).
 export const Panel = ({ title, action, children, className = '' }) => (
-  <div className={`qr-surface overflow-hidden ${className}`}>
-    <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-white/[0.06] bg-white/[0.02]">
+  <div className={`qr-surface overflow-hidden h-full flex flex-col ${className}`}>
+    <div className="flex-none flex items-center justify-between gap-3 px-4 py-2.5 border-b border-white/[0.06] bg-white/[0.02]">
       <span className="text-[13px] font-bold uppercase tracking-wider text-slate-100 flex items-center gap-2">{title}</span>
       {action}
     </div>
-    {children}
+    <div className="flex-1 min-h-0 flex flex-col">{children}</div>
   </div>
 );
 
