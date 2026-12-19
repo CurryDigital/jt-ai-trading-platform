@@ -257,15 +257,16 @@ function RealMetrics({ s, mode }) {
     // Off are neutral states (Watching is default text, Off is muted).
     const stateColor = paperState === 'engaged' ? 'var(--pnl-pos)' : paperState === 'off' ? 'var(--text-muted)' : undefined;
     // Per-book paper deployment ratio (kanban t_786a7c6e; ETL
-    // consumption.strategy_paper_deployment_current). NULL/absent (PAPER_UAT
-    // or pre-run) → no chip, never 0%. Colour thresholds per spec: ≥98%
-    // green, 90–98% amber, <90% red — this is the whole-lot + cap
-    // quantization cash drag the badge exists to expose.
+    // consumption.strategy_paper_deployment_current) — a permanent metric
+    // cell in the grid, not a floating chip. Colour thresholds per spec:
+    // ≥98% green, 90–98% amber, <90% red — this is the whole-lot + cap
+    // quantization cash drag the metric exists to expose.
     const dep = s._api?.paper_deployment;
     const depPct = dep?.deployment_ratio != null ? Number(dep.deployment_ratio) * 100 : null;
-    let depChip = null;
+    let depColor = 'var(--text-muted)';
+    let depTip = 'No deployment run recorded yet';
     if (depPct != null) {
-      const depColor = depPct >= 98 ? 'emerald' : depPct >= 90 ? 'amber' : 'rose';
+      depColor = depPct >= 98 ? 'var(--pnl-pos)' : depPct >= 90 ? 'var(--chip-amber)' : 'var(--pnl-neg)';
       const capPct = dep.max_position_pct != null ? `${Math.round(Number(dep.max_position_pct) * 100)}%` : '20%';
       const tipParts = [
         `committed $${Number(dep.committed_notional ?? 0).toLocaleString(undefined, { maximumFractionDigits: 0 })} of $${Number(dep.target_notional ?? 0).toLocaleString(undefined, { maximumFractionDigits: 0 })} target (whole-lot + ${capPct} cap drag)`,
@@ -277,48 +278,40 @@ function RealMetrics({ s, mode }) {
       const skips = Object.entries(dep.skips_by_kind || {});
       if (skips.length) tipParts.push(`skips: ${skips.map(([k, n]) => `${k} ×${n}`).join(', ')}`);
       if (dep.run_date) tipParts.push(`rebalancer run ${dep.run_date}`);
-      depChip = (
-        <span title={tipParts.join(' · ')} style={{ cursor: 'help' }}>
-          <Chip color={depColor}>Deployed {depPct.toFixed(1)}%</Chip>
-        </span>
-      );
+      depTip = tipParts.join(' · ');
     }
+    // Non-strategy bookkeeping is demoted to the Closed net P&L tooltip — the
+    // exclusion is disclosed on hover, never as a footer note.
+    const realizedTip = `Realized P&L of ${closedN} closed trade${closedN === 1 ? '' : 's'}, net of the declared cost model`
+      + ((nsLegs > 0 || nsPhantom > 0)
+        ? `. Excludes ${nsPnl != null ? fmtK(nsPnl) : '—'} non-strategy bookkeeping${nsLegs ? ` (${nsLegs} cleanse-closure leg${nsLegs === 1 ? '' : 's'})` : ''}${nsPhantom ? ` · ${nsPhantom} phantom position${nsPhantom === 1 ? '' : 's'}${nsUnr != null ? ` (${fmtK(nsUnr)})` : ''}` : ''}: ${nsTip}`
+        : ', excl. non-strategy bookkeeping');
+    // Unfilled-signal reasons ride on the metric's tooltip; clicking the cell
+    // expands the per-ticker detail below the grid (on demand, not a note).
+    const unfilledTip = skipCount > 0
+      ? `BUY signals the paper rebalancer could not fill — click for per-ticker reasons. ${skipRows.slice(0, 4).map((sk) => `${sk.ticker}: ${sk.skip_kind}`).join(' · ')}${skipRows.length > 4 ? ` · +${skipRows.length - 4} more` : ''}`
+      : 'Every BUY signal was filled';
     return (
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: '8px 8px', padding: '7px 8px', borderRadius: 'var(--radius-md)', background: 'rgba(255,255,255,0.02)' }}>
-        <Metric label="Closed net P&L" value={realized != null ? fmtK(realized) : '—'} color={realized == null ? undefined : realized >= 0 ? 'var(--pnl-pos)' : 'var(--pnl-neg)'} big tip={`Realized P&L of ${closedN} closed trade${closedN === 1 ? '' : 's'}, net of the declared cost model, excl. non-strategy bookkeeping`} />
+        <Metric label="Closed net P&L" value={realized != null ? fmtK(realized) : '—'} color={realized == null ? undefined : realized >= 0 ? 'var(--pnl-pos)' : 'var(--pnl-neg)'} big tip={realizedTip} />
         <Metric label="Open P&L · unrealized" value={openPnl != null ? fmtK(openPnl) : '—'} color={openPnl == null ? undefined : openPnl >= 0 ? 'var(--pnl-pos)' : 'var(--pnl-neg)'} tip="Mark-to-market open book — NOT realized, not validation evidence" sub={s._api?.paper_open?.positions != null ? `${s._api.paper_open.positions} open` : null} />
-        <Metric label="Win rate" value={s.paperWR != null ? `${s.paperWR}%` : '—'} color={thinSample ? evidenceColor : s.paperWR == null ? undefined : s.paperWR >= 50 ? 'var(--pnl-pos)' : 'var(--pnl-neg)'} big tip={evidenceTip} sub={`n=${closedN} closed`} />
-        <Metric label="Profit factor" value={s.paperPF != null ? s.paperPF.toFixed(2) : '—'} big color={evidenceColor} tip={evidenceTip} sub={`n=${closedN} closed`} />
+        <Metric label="Win rate" value={s.paperWR != null ? `${s.paperWR}%` : '—'} color={thinSample ? evidenceColor : s.paperWR == null ? undefined : s.paperWR >= 50 ? 'var(--pnl-pos)' : 'var(--pnl-neg)'} big tip={evidenceTip} />
+        <Metric label="Profit factor" value={s.paperPF != null ? s.paperPF.toFixed(2) : '—'} big color={evidenceColor} tip={evidenceTip} />
         <Metric label="Closed trades" value={s.paperTrades ?? '—'} />
+        <Metric label="Deployed" value={depPct != null ? `${depPct.toFixed(1)}%` : '—'} color={depPct != null ? depColor : undefined} tip={depTip} />
+        <Metric label="Evidence" value={`${closedN} / 20`} color={thinSample ? 'var(--pnl-neg)' : 'var(--pnl-pos)'} sub="closed · need 20" tip="Win rate and profit factor count as validation evidence only from 20 closed cost-true trades — below that they are reference numbers, not proof of edge." />
         <Metric label="Monitoring" value={stateLabel} color={stateColor} />
-        {thinSample && (s.paperWR != null || s.paperPF != null) && (
-          <div style={{ gridColumn: '1 / -1', fontSize: 8, color: 'var(--text-muted)', lineHeight: 1.4 }}>
-            Insufficient forward sample ({closedN} &lt; 20 closed) — WR/PF shown for reference, not evidence.
-          </div>
-        )}
-        {depChip && <div style={{ gridColumn: '1 / -1' }}>{depChip}</div>}
-        {(nsLegs > 0 || nsPhantom > 0) && (
-          <div style={{ gridColumn: '1 / -1', fontSize: 8, color: 'var(--text-faint)', lineHeight: 1.4 }} title={nsTip}>
-            excl. {nsPnl != null ? fmtK(nsPnl) : '—'} non-strategy bookkeeping{nsLegs ? ` (${nsLegs} cleanse-closure leg${nsLegs === 1 ? '' : 's'})` : ''}{nsPhantom ? ` · ${nsPhantom} phantom position${nsPhantom === 1 ? '' : 's'}${nsUnr != null ? ` (${fmtK(nsUnr)})` : ''}` : ''}
-          </div>
-        )}
-        {skipCount > 0 && (
-          <div style={{ gridColumn: '1 / -1' }}>
-            <button
-              onClick={(e) => { e.stopPropagation(); setSkipsOpen(!skipsOpen); }}
-              style={{ border: 'none', cursor: 'pointer', padding: '1px 6px', borderRadius: 4, fontSize: 9, fontWeight: 700, background: 'rgba(100,116,139,0.25)', color: 'var(--text-secondary)' }}
-              title="BUY signals the paper rebalancer could not fill — click for the per-ticker reasons"
-            >{skipCount} unfilled {skipsOpen ? '▴' : '▾'}</button>
-            {skipsOpen && (
-              <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 140, overflowY: 'auto' }}>
-                {skipRows.slice(0, 12).map((sk, i) => (
-                  <div key={i} style={{ fontSize: 8, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }} title={sk.reason || ''}>
-                    {sk.ticker} · {sk.skip_kind} · {sk.skip_date}{(sk.reason || '').length > 0 ? ` — ${(sk.reason || '').slice(0, 70)}` : ''}
-                  </div>
-                ))}
-                {skipRows.length > 12 && <div style={{ fontSize: 8, color: 'var(--text-faint)' }}>+{skipRows.length - 12} more — open strategy detail</div>}
+        <div onClick={skipCount > 0 ? (e) => { e.stopPropagation(); setSkipsOpen(!skipsOpen); } : undefined} style={{ cursor: skipCount > 0 ? 'pointer' : undefined }}>
+          <Metric label="Unfilled" value={skipCount} color={skipCount > 0 ? 'var(--chip-amber)' : undefined} tip={unfilledTip} sub={skipCount > 0 ? (skipsOpen ? 'hide ▴' : 'why? ▾') : null} />
+        </div>
+        {skipsOpen && skipCount > 0 && (
+          <div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 140, overflowY: 'auto' }}>
+            {skipRows.slice(0, 12).map((sk, i) => (
+              <div key={i} style={{ fontSize: 8, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }} title={sk.reason || ''}>
+                {sk.ticker} · {sk.skip_kind} · {sk.skip_date}{(sk.reason || '').length > 0 ? ` — ${(sk.reason || '').slice(0, 70)}` : ''}
               </div>
-            )}
+            ))}
+            {skipRows.length > 12 && <div style={{ fontSize: 8, color: 'var(--text-faint)' }}>+{skipRows.length - 12} more — open strategy detail</div>}
           </div>
         )}
       </div>
@@ -364,10 +357,16 @@ function RealMetrics({ s, mode }) {
   const fwd = mode === 'sim' && s._api?.evidence_class === 'FORWARD_RESEARCH'
     ? (s._api?.forward_research || {}) : null;
   if (fwd) {
-    const specSha = fwd.frozen_spec?.sha256 ? `${fwd.frozen_spec.sha256.slice(0, 12)}…` : '—';
     const ev = fwd.evaluation_windows || {};
     const cl = fwd.cost_ledger || {};
     const evTip = [
+      fwd.label || 'No historical backtest — forward research simulation',
+      ev.accrual_start ? `accruing since ${ev.accrual_start}` : null,
+      ev.decision_cadence ? String(ev.decision_cadence) : null,
+      ev.first_signal_date ? `first signal ${ev.first_signal_date}` : null,
+      cl.cost_cases_bps_round_trip ? `cost ledgers ${cl.cost_cases_bps_round_trip.join('/')} bps RT` : null,
+      cl.economic_gate_10bps ? String(cl.economic_gate_10bps) : null,
+      ev.promotion_minima ? `promotion minima: ${ev.promotion_minima}` : null,
       fwd.frozen_spec?.path ? `spec: ${fwd.frozen_spec.path}` : null,
       fwd.frozen_spec?.sha256 ? `sha256: ${fwd.frozen_spec.sha256}` : null,
       fwd.frozen_spec?.freeze_manifest ? `freeze manifest: ${fwd.frozen_spec.freeze_manifest}` : null,
@@ -380,17 +379,8 @@ function RealMetrics({ s, mode }) {
         <Metric label="Sharpe" value="—" big tip="No backtest — forward accrual only" />
         <Metric label="Win rate" value="—" big tip="No backtest — forward accrual only" />
         <Metric label="Max DD" value="—" tip="No backtest — forward accrual only" />
-        <Metric label="Episodes (fwd)" value="—" tip={ev.promotion_minima ? `Promotion minima: ${ev.promotion_minima}` : undefined} />
-        <Metric label="Conviction" value={conviction != null ? Number(conviction).toFixed(1) : '—'} />
-        <div style={{ gridColumn: '1 / -1', fontSize: 8, color: 'var(--text-muted)', lineHeight: 1.45 }} title={evTip}>
-          {fwd.label || 'No historical backtest — forward research simulation'}
-          {ev.accrual_start && <> · accruing since {ev.accrual_start}</>}
-          {ev.decision_cadence && <> · {ev.decision_cadence}</>}
-          {ev.first_signal_date && <> · first signal {ev.first_signal_date}</>}
-          {cl.cost_cases_bps_round_trip && <> · cost ledgers {cl.cost_cases_bps_round_trip.join('/')}&nbsp;bps RT</>}
-          {cl.economic_gate_10bps && <> · {cl.economic_gate_10bps}</>}
-          {specSha !== '—' && <> · spec sha256 <span style={{ fontFamily: 'var(--font-mono)' }}>{specSha}</span></>}
-        </div>
+        <Metric label="Episodes (fwd)" value="—" tip={evTip} sub={ev.accrual_start ? `since ${ev.accrual_start}` : null} />
+        <Metric label="Conviction" value={conviction != null ? Number(conviction).toFixed(1) : '—'} tip={evTip} />
       </div>
     );
   }
@@ -576,17 +566,20 @@ function StrategyCard({ s, onOpen, onAction, showLadder, viewMode = 'sim' }) {
   const NEXT_CTA = { PAPER_TRADING: 'Promote to Paper →', UAT: 'Promote to UAT →', LIVE_TRADING: 'Deploy Live →' };
   const oosStart = s._api?.oos_start || null;
   const oosEnd = s._api?.oos_end || null;
-  const barsLabel = viewMode === 'paper' ? 'Paper returns · % of assigned capital (solid realized · outline open book)'
+  const barsLabel = viewMode === 'paper' ? 'Paper returns · % of assigned capital'
     : viewMode === 'live' ? 'Live returns'
     : viewMode === 'uat' ? 'Broker rehearsal — fills-based metrics pending qr_etl mirror'
     : (oosStart && oosEnd ? `Annual returns · OOS ${oosStart.slice(0, 7)}→${oosEnd.slice(0, 7)}` : 'Annual backtest returns');
   // Bars honesty legend (sim): hatched = in-sample year (before OOS start),
   // YTD = partial year through the window end, and OOS years with no stored
   // annual return stay absent rather than estimated (book-level annual
-  // recompute tracked in qr_etl t_fcfe5f4f).
+  // recompute tracked in qr_etl t_fcfe5f4f). Paper: solid/outline legend on
+  // hover only — never as wrapped label text.
   const barsTip = viewMode === 'sim'
     ? 'Calendar-year returns of the latest backtest run. Hatched bar (·IS) = in-sample year before the OOS window. YTD = partial year through the window end. OOS years with no bar have no stored annual return — recompute in progress (qr_etl t_fcfe5f4f), never estimated.'
-    : undefined;
+    : viewMode === 'paper'
+      ? 'Calendar-year paper returns as % of assigned capital. Solid bar = realized (closed trades) · dashed outline = open book, mark-to-market.'
+      : undefined;
   const barsData = viewMode === 'sim' ? s._api?.yearly_backtest : viewMode === 'paper' ? s._api?.paper_yearly : null;
   const barsNormalize = viewMode === 'sim';
   const openBar = viewMode === 'paper' && s._api?.paper_open?.return_pct != null
@@ -626,12 +619,6 @@ function StrategyCard({ s, onOpen, onAction, showLadder, viewMode = 'sim' }) {
         {live && s.trades > 0 && <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--pnl-pos)' }}>{s.trades} live trades</span>}
       </div>
 
-      {viewMode === 'paper' && s._api?.paper_tier === 'WATCH' && s._api?.paper_tier_blocker && (
-        <div style={{ fontSize: 8, color: 'var(--text-muted)', lineHeight: 1.35, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }} title={s._api.paper_tier_blocker}>
-          {s._api.paper_tier_blocker}
-        </div>
-      )}
-
       <RealMetrics s={s} mode={viewMode} />
 
       <div style={{ padding: '7px 8px', borderRadius: 'var(--radius-md)', background: 'rgba(255,255,255,0.02)', display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -664,7 +651,7 @@ function StrategyCard({ s, onOpen, onAction, showLadder, viewMode = 'sim' }) {
 /* ─────────────── PERFORMANCE (card grid) ─────────────── */
 export function StrategyPerformanceGrid({ book, error, hzn, setHzn, onOpen, onAction }) {
   const [perfMode, setPerfMode] = useState('sim');
-  const [sortKey, setSortKey] = useState('returns');
+  const [sortKey, setSortKey] = useState('name');
   const [assetFilter, setAssetFilter] = useState('all');
   // Archive registry (PORTFOLIO-PRUNE-1): drives the Archive tab and the
   // Archived count on the summary strip.
@@ -708,10 +695,10 @@ export function StrategyPerformanceGrid({ book, error, hzn, setHzn, onOpen, onAc
     .filter((s) => assetFilter === 'all' || (s.assetClass || 'EQUITY') === assetFilter);
 
   const SORTS = {
-    sim: [{ k: 'returns', l: 'Return' }, { k: 'sharpe', l: 'Sharpe' }, { k: 'btWR', l: 'Win rate' }, { k: 'trades', l: 'Trades' }],
-    paper: [{ k: 'paperRealized', l: 'Closed P&L' }, { k: 'paperPF', l: 'Profit factor' }, { k: 'paperWR', l: 'Win rate' }, { k: 'paperTrades', l: 'Trades' }],
-    uat: [{ k: 'returns', l: 'Return' }, { k: 'btWR', l: 'Win rate' }, { k: 'trades', l: 'Trades' }],
-    live: [{ k: 'returns', l: 'Return' }, { k: 'btWR', l: 'Win rate' }, { k: 'trades', l: 'Trades' }],
+    sim: [{ k: 'name', l: 'Name' }, { k: 'returns', l: 'Return' }, { k: 'sharpe', l: 'Sharpe' }, { k: 'btWR', l: 'Win rate' }, { k: 'trades', l: 'Trades' }],
+    paper: [{ k: 'name', l: 'Name' }, { k: 'paperRealized', l: 'Closed P&L' }, { k: 'paperPF', l: 'Profit factor' }, { k: 'paperWR', l: 'Win rate' }, { k: 'paperTrades', l: 'Trades' }],
+    uat: [{ k: 'name', l: 'Name' }, { k: 'returns', l: 'Return' }, { k: 'btWR', l: 'Win rate' }, { k: 'trades', l: 'Trades' }],
+    live: [{ k: 'name', l: 'Name' }, { k: 'returns', l: 'Return' }, { k: 'btWR', l: 'Win rate' }, { k: 'trades', l: 'Trades' }],
   };
 
   // keep sort key valid across mode switches
@@ -719,7 +706,18 @@ export function StrategyPerformanceGrid({ book, error, hzn, setHzn, onOpen, onAc
   const effectiveSort = currentSorts.find((o) => o.k === sortKey) ? sortKey : currentSorts[0].k;
   const sortVal = (s, k) => (k === 'paperRealized' ? (s._api?.paper_pnl_realized ?? null) : s[k]);
 
-  const sorted = [...src].sort((a, b) => (sortVal(b, effectiveSort) ?? -Infinity) - (sortVal(a, effectiveSort) ?? -Infinity));
+  // Name sort is alphabetical A→Z so card order is identical in every trading
+  // mode; all other keys rank numerically descending.
+  const sorted = effectiveSort === 'name'
+    ? [...src].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')))
+    : [...src].sort((a, b) => (sortVal(b, effectiveSort) ?? -Infinity) - (sortVal(a, effectiveSort) ?? -Infinity));
+  // t_6d678984: in the paper ledger section, monitored books with ZERO closed
+  // trades have no realized track record — they group under a "NEW — accruing"
+  // header below the ranked book instead of interleaving as NULL rows at the
+  // bottom of the P&L sorts. The active sort key still applies within each group.
+  const isAccruing = (s) => perfMode === 'paper' && s._api?.is_paper_monitoring === true && (s.paperTrades ?? 0) === 0;
+  const rankedBooks = sorted.filter((s) => !isAccruing(s));
+  const accruingBooks = sorted.filter(isAccruing);
   const liveN = book.filter((s) => s.mode === 'LIVE_TRADING' && s.stage !== 'halted').length;
 
   // Summary strip (PORTFOLIO-PRUNE-1): active potential vs archived history.
@@ -795,9 +793,24 @@ export function StrategyPerformanceGrid({ book, error, hzn, setHzn, onOpen, onAc
 
           {sorted.length === 0
             ? <Placeholder label="No strategies match these filters." hint="Try another mode, asset class, or horizon — or deploy strategies from the Lab." />
-            : <div className="strat-card-grid">
-                {sorted.map((s) => <StrategyCard key={s.id} s={s} onOpen={onOpen} onAction={onAction} showLadder={false} viewMode={perfMode} />)}
-              </div>}
+            : <>
+                <div className="strat-card-grid">
+                  {rankedBooks.map((s) => <StrategyCard key={s.id} s={s} onOpen={onOpen} onAction={onAction} showLadder={false} viewMode={perfMode} />)}
+                </div>
+                {accruingBooks.length > 0 && (
+                  <>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 2px 0' }}>
+                      <Chip color="blue">NEW — accruing</Chip>
+                      <span style={{ fontSize: 9, color: 'var(--text-faint)' }}>
+                        {accruingBooks.length} book{accruingBooks.length === 1 ? '' : 's'} · 0 closed paper trades — ranked metrics appear after the first close
+                      </span>
+                    </div>
+                    <div className="strat-card-grid">
+                      {accruingBooks.map((s) => <StrategyCard key={s.id} s={s} onOpen={onOpen} onAction={onAction} showLadder={false} viewMode={perfMode} />)}
+                    </div>
+                  </>
+                )}
+              </>}
         </>
       )}
     </div>
