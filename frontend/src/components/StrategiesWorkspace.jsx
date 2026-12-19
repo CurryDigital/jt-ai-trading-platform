@@ -618,6 +618,11 @@ function StrategyCard({ s, onOpen, onAction, showLadder, viewMode = 'sim' }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         <Chip color={hz.color}>{hz.label}</Chip>
         <Chip color={s.tier === 'T1' ? 'emerald' : s.tier === 'T2' ? 'amber' : 'slate'}>{s.tier}</Chip>
+        {viewMode === 'paper' && s._api?.is_paper_monitoring === true && (s.paperTrades ?? 0) === 0 && (
+          <span title="0 closed paper trades — ranked metrics appear after the first close">
+            <Chip color="blue">NEW</Chip>
+          </span>
+        )}
         {s._api?.evidence_class === 'FORWARD_RESEARCH' && (
           <span title="Forward-only research simulation — no historical backtest exists; metrics accrue from forward episodes. Not Paper/Core/Watch/UAT/Live; excluded from OOS/backtest rankings.">
             <Chip color="blue">FWD RESEARCH</Chip>
@@ -805,24 +810,12 @@ export function StrategyPerformanceGrid({ book, error, hzn, setHzn, onOpen, onAc
 
           {sorted.length === 0
             ? <Placeholder label="No strategies match these filters." hint="Try another mode, asset class, or horizon — or deploy strategies from the Lab." />
-            : <>
-                <div className="strat-card-grid">
-                  {rankedBooks.map((s) => <StrategyCard key={s.id} s={s} onOpen={onOpen} onAction={onAction} showLadder={false} viewMode={perfMode} />)}
-                </div>
-                {accruingBooks.length > 0 && (
-                  <>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 2px 0' }}>
-                      <Chip color="blue">NEW — accruing</Chip>
-                      <span style={{ fontSize: 9, color: 'var(--text-faint)' }}>
-                        {accruingBooks.length} book{accruingBooks.length === 1 ? '' : 's'} · 0 closed paper trades — ranked metrics appear after the first close
-                      </span>
-                    </div>
-                    <div className="strat-card-grid">
-                      {accruingBooks.map((s) => <StrategyCard key={s.id} s={s} onOpen={onOpen} onAction={onAction} showLadder={false} viewMode={perfMode} />)}
-                    </div>
-                  </>
-                )}
-              </>}
+            : // One continuous grid: ranked books first, accruing books flow in
+              // after them — a split grid rendered ragged rows (3 in row 1, 5
+              // in row 2). Accruing status rides as a NEW chip on the card.
+              <div className="strat-card-grid">
+                {[...rankedBooks, ...accruingBooks].map((s) => <StrategyCard key={s.id} s={s} onOpen={onOpen} onAction={onAction} showLadder={false} viewMode={perfMode} />)}
+              </div>}
         </>
       )}
     </div>
