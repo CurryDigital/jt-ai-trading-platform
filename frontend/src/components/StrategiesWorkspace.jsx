@@ -211,21 +211,36 @@ export function YearlyBars({ yearly, emptyLabel = 'No annual backtest data yet',
   );
 }
 
-// Core metric block rendered for a given performance view (sim / paper / live).
+// Unified metric matrix (user directive 2026-12-19, "Option 1"): the SAME 12
+// labelled slots render in every lifecycle view — Sim, Paper, UAT, Live —
+// only the value source changes (backtest OOS in Sim, the paper ledger in
+// Paper, broker fills once qr_etl mirrors them in UAT/Live). A slot the mode
+// cannot serve renders an honest "—" with the reason on hover, never a
+// backtest number dressed up as forward evidence.
+const MATRIX_NA = {
+  simOpen: 'An open book exists only for forward (paper/live) trading — a backtest has no live positions',
+  simFwd: 'Forward-book metric — nothing is committed while the strategy is simulation-only',
+  paperRisk: 'Not computed for the paper ledger — Sharpe / drawdown need a daily equity series the ledger does not store',
+  uatPending: 'Fills-based metric — arrives with the qr_etl broker-rehearsal mirror (kanban t_b64f7302)',
+  livePending: 'Populates once the live book has broker-reported history',
+};
 function RealMetrics({ s, mode }) {
   const conviction = s._api?.conviction_score;
-  const liveActive = s.mode === 'LIVE_TRADING';
+  const convictionV = conviction != null ? Number(conviction).toFixed(1) : '—';
   const [skipsOpen, setSkipsOpen] = useState(false);
+  let cells;
+  let skipDetail = null;
 
   if (mode === 'paper') {
     // Realized vs open separation (PORTFOLIO-PRUNE-1, 2026-11-02): closed net
-    // P&L is the primary figure; open P&L is secondary and explicitly
-    // unrealized. They are never combined into one headline number.
+    // P&L is the primary figure; open P&L is explicitly unrealized. They are
+    // never combined into one headline number.
     const realized = s._api?.paper_pnl_realized != null ? Number(s._api.paper_pnl_realized) : null;
     const openPnl = s._api?.paper_pnl_unrealized != null ? Number(s._api.paper_pnl_unrealized) : null;
     const closedN = s.paperTrades ?? 0;
     // Thin forward sample: with <20 closed cost-true trades, WR/PF are noise,
-    // not evidence — render them muted with an explicit insufficiency note.
+    // not evidence — rendered muted, the caveat on hover, and the sample
+    // state permanent in the Evidence slot.
     const thinSample = closedN < 20;
     const evidenceColor = thinSample ? 'var(--text-muted)' : undefined;
     const evidenceTip = thinSample
@@ -233,7 +248,8 @@ function RealMetrics({ s, mode }) {
       : undefined;
     // Non-strategy bookkeeping (CLEANSE-1, t_070590de): cleanse-closure and
     // stale-orphan flatten legs are excluded from every aggregate on this
-    // block; the held-back amount is disclosed, never silently dropped.
+    // block; the held-back amount is disclosed on hover, never silently
+    // dropped and never a footnote.
     const nsLegs = s._api?.non_strategy_legs || 0;
     const nsPnl = s._api?.non_strategy_pnl;
     const nsPhantom = s._api?.non_strategy_phantom_positions || 0;
@@ -246,21 +262,14 @@ function RealMetrics({ s, mode }) {
     ].filter(Boolean).join(' · ');
     // Monitoring state semantics (kanban t_1f3bee9f):
     //   engaged  = paper monitor running AND open paper positions right now.
-    //   watching = monitor running but flat book (all-SELL scores, or a
-    //              mostly-cash design like COMM_GoldSilver) — NOT an error.
+    //   watching = monitor running but flat book — NOT an error.
     //   off      = paper monitor not running.
-    // Fallback for backends that predate paper_state: engaged iff the old
-    // is_paper_monitoring flag is set, otherwise off.
     const paperState = s._api?.paper_state ?? (s._api?.is_paper_monitoring ? 'engaged' : 'off');
     const stateLabel = paperState === 'engaged' ? 'Engaged' : paperState === 'watching' ? 'Watching' : 'Off';
-    // Colour carries meaning only: emerald = actively in market; Watching and
-    // Off are neutral states (Watching is default text, Off is muted).
     const stateColor = paperState === 'engaged' ? 'var(--pnl-pos)' : paperState === 'off' ? 'var(--text-muted)' : undefined;
-    // Per-book paper deployment ratio (kanban t_786a7c6e; ETL
-    // consumption.strategy_paper_deployment_current) — a permanent metric
-    // cell in the grid, not a floating chip. Colour thresholds per spec:
-    // ≥98% green, 90–98% amber, <90% red — this is the whole-lot + cap
-    // quantization cash drag the metric exists to expose.
+    const monitoringTip = 'Engaged = paper monitor running with open positions · Watching = monitor running, flat book (all-SELL scores or a mostly-cash design) · Off = monitor not running';
+    // Deployment ratio (kanban t_786a7c6e) — permanent slot. Colour: ≥98%
+    // green, 90–98% amber, <90% red (whole-lot + cap quantization cash drag).
     const dep = s._api?.paper_deployment;
     const depPct = dep?.deployment_ratio != null ? Number(dep.deployment_ratio) * 100 : null;
     let depColor = 'var(--text-muted)';
@@ -275,141 +284,144 @@ function RealMetrics({ s, mode }) {
       if (cuPct != null && Math.abs(cuPct - depPct) >= 0.05) {
         tipParts.push(`capital utilization ${cuPct.toFixed(1)}% of assigned (gap incl. designed CASH residual)`);
       }
-      const skips = Object.entries(dep.skips_by_kind || {});
-      if (skips.length) tipParts.push(`skips: ${skips.map(([k, n]) => `${k} ×${n}`).join(', ')}`);
+      const depSkips = Object.entries(dep.skips_by_kind || {});
+      if (depSkips.length) tipParts.push(`skips: ${depSkips.map(([k, n]) => `${k} ×${n}`).join(', ')}`);
       if (dep.run_date) tipParts.push(`rebalancer run ${dep.run_date}`);
       depTip = tipParts.join(' · ');
     }
-    // Non-strategy bookkeeping is demoted to the Closed net P&L tooltip — the
-    // exclusion is disclosed on hover, never as a footer note.
     const realizedTip = `Realized P&L of ${closedN} closed trade${closedN === 1 ? '' : 's'}, net of the declared cost model`
       + ((nsLegs > 0 || nsPhantom > 0)
         ? `. Excludes ${nsPnl != null ? fmtK(nsPnl) : '—'} non-strategy bookkeeping${nsLegs ? ` (${nsLegs} cleanse-closure leg${nsLegs === 1 ? '' : 's'})` : ''}${nsPhantom ? ` · ${nsPhantom} phantom position${nsPhantom === 1 ? '' : 's'}${nsUnr != null ? ` (${fmtK(nsUnr)})` : ''}` : ''}: ${nsTip}`
         : ', excl. non-strategy bookkeeping');
-    // Unfilled-signal reasons ride on the metric's tooltip; clicking the cell
-    // expands the per-ticker detail below the grid (on demand, not a note).
     const unfilledTip = skipCount > 0
       ? `BUY signals the paper rebalancer could not fill — click for per-ticker reasons. ${skipRows.slice(0, 4).map((sk) => `${sk.ticker}: ${sk.skip_kind}`).join(' · ')}${skipRows.length > 4 ? ` · +${skipRows.length - 4} more` : ''}`
       : 'Every BUY signal was filled';
-    return (
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: '8px 8px', padding: '7px 8px', borderRadius: 'var(--radius-md)', background: 'rgba(255,255,255,0.02)' }}>
-        <Metric label="Closed net P&L" value={realized != null ? fmtK(realized) : '—'} color={realized == null ? undefined : realized >= 0 ? 'var(--pnl-pos)' : 'var(--pnl-neg)'} big tip={realizedTip} />
-        <Metric label="Open P&L · unrealized" value={openPnl != null ? fmtK(openPnl) : '—'} color={openPnl == null ? undefined : openPnl >= 0 ? 'var(--pnl-pos)' : 'var(--pnl-neg)'} tip="Mark-to-market open book — NOT realized, not validation evidence" sub={s._api?.paper_open?.positions != null ? `${s._api.paper_open.positions} open` : null} />
-        <Metric label="Win rate" value={s.paperWR != null ? `${s.paperWR}%` : '—'} color={thinSample ? evidenceColor : s.paperWR == null ? undefined : s.paperWR >= 50 ? 'var(--pnl-pos)' : 'var(--pnl-neg)'} big tip={evidenceTip} />
-        <Metric label="Profit factor" value={s.paperPF != null ? s.paperPF.toFixed(2) : '—'} big color={evidenceColor} tip={evidenceTip} />
-        <Metric label="Closed trades" value={s.paperTrades ?? '—'} />
-        <Metric label="Deployed" value={depPct != null ? `${depPct.toFixed(1)}%` : '—'} color={depPct != null ? depColor : undefined} tip={depTip} />
-        <Metric label="Evidence" value={`${closedN} / 20`} color={thinSample ? 'var(--pnl-neg)' : 'var(--pnl-pos)'} sub="closed · need 20" tip="Win rate and profit factor count as validation evidence only from 20 closed cost-true trades — below that they are reference numbers, not proof of edge." />
-        <Metric label="Monitoring" value={stateLabel} color={stateColor} />
-        <div onClick={skipCount > 0 ? (e) => { e.stopPropagation(); setSkipsOpen(!skipsOpen); } : undefined} style={{ cursor: skipCount > 0 ? 'pointer' : undefined }}>
-          <Metric label="Unfilled" value={skipCount} color={skipCount > 0 ? 'var(--chip-amber)' : undefined} tip={unfilledTip} sub={skipCount > 0 ? (skipsOpen ? 'hide ▴' : 'why? ▾') : null} />
+    cells = [
+      { label: 'Return', value: realized != null ? fmtK(realized) : '—', color: realized == null ? undefined : realized >= 0 ? 'var(--pnl-pos)' : 'var(--pnl-neg)', big: true, tip: realizedTip, sub: 'closed net' },
+      { label: 'Open P&L', value: openPnl != null ? fmtK(openPnl) : '—', color: openPnl == null ? undefined : openPnl >= 0 ? 'var(--pnl-pos)' : 'var(--pnl-neg)', big: true, tip: 'Mark-to-market open book — NOT realized, not validation evidence', sub: s._api?.paper_open?.positions != null ? `${s._api.paper_open.positions} open · unrealized` : 'unrealized' },
+      { label: 'Win rate', value: s.paperWR != null ? `${s.paperWR}%` : '—', color: thinSample ? evidenceColor : s.paperWR == null ? undefined : s.paperWR >= 50 ? 'var(--pnl-pos)' : 'var(--pnl-neg)', big: true, tip: evidenceTip },
+      { label: 'Profit factor', value: s.paperPF != null ? s.paperPF.toFixed(2) : '—', color: evidenceColor, big: true, tip: evidenceTip },
+      { label: 'Sharpe', value: '—', tip: MATRIX_NA.paperRisk },
+      { label: 'Max DD', value: '—', tip: MATRIX_NA.paperRisk },
+      { label: 'Trades', value: s.paperTrades ?? '—', sub: 'closed' },
+      { label: 'Conviction', value: convictionV },
+      { label: 'Deployed', value: depPct != null ? `${depPct.toFixed(1)}%` : '—', color: depPct != null ? depColor : undefined, tip: depTip },
+      { label: 'Evidence', value: `${closedN} / 20`, color: thinSample ? 'var(--pnl-neg)' : 'var(--pnl-pos)', sub: 'closed · need 20', tip: 'Win rate and profit factor count as validation evidence only from 20 closed cost-true trades — below that they are reference numbers, not proof of edge.' },
+      { label: 'Monitoring', value: stateLabel, color: stateColor, tip: monitoringTip },
+      { label: 'Unfilled', value: skipCount, color: skipCount > 0 ? 'var(--chip-amber)' : undefined, tip: unfilledTip, sub: skipCount > 0 ? (skipsOpen ? 'hide ▴' : 'why? ▾') : null, onClick: skipCount > 0 ? (e) => { e.stopPropagation(); setSkipsOpen(!skipsOpen); } : null },
+    ];
+    if (skipsOpen && skipCount > 0) {
+      skipDetail = (
+        <div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 140, overflowY: 'auto' }}>
+          {skipRows.slice(0, 12).map((sk, i) => (
+            <div key={i} style={{ fontSize: 8, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }} title={sk.reason || ''}>
+              {sk.ticker} · {sk.skip_kind} · {sk.skip_date}{(sk.reason || '').length > 0 ? ` — ${(sk.reason || '').slice(0, 70)}` : ''}
+            </div>
+          ))}
+          {skipRows.length > 12 && <div style={{ fontSize: 8, color: 'var(--text-faint)' }}>+{skipRows.length - 12} more — open strategy detail</div>}
         </div>
-        {skipsOpen && skipCount > 0 && (
-          <div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 140, overflowY: 'auto' }}>
-            {skipRows.slice(0, 12).map((sk, i) => (
-              <div key={i} style={{ fontSize: 8, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }} title={sk.reason || ''}>
-                {sk.ticker} · {sk.skip_kind} · {sk.skip_date}{(sk.reason || '').length > 0 ? ` — ${(sk.reason || '').slice(0, 70)}` : ''}
-              </div>
-            ))}
-            {skipRows.length > 12 && <div style={{ fontSize: 8, color: 'var(--text-faint)' }}>+{skipRows.length - 12} more — open strategy detail</div>}
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  if (mode === 'uat') {
+      );
+    }
+  } else if (mode === 'uat') {
     // Broker rehearsal book: positions/fills live at the IBKR UAT session, not
-    // in any DB ledger. Fills-based metrics (count, realized P&L, slippage)
-    // arrive with the qr_etl mirror (kanban t_b64f7302) — render honest
-    // pending slots until then, never backtest numbers dressed as rehearsal.
-    return (
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: '8px 8px', padding: '7px 8px', borderRadius: 'var(--radius-md)', background: 'rgba(255,255,255,0.02)' }}>
-        <Metric label="Realized P&L" value="—" big />
-        <Metric label="Fills" value="—" big />
-        <Metric label="Avg slippage" value="—" big />
-        <Metric label="Source" value="IBKR UAT" />
-        <Metric label="Metrics" value="Pending" color="var(--text-muted)" />
-        <Metric label="Conviction" value={conviction != null ? Number(conviction).toFixed(1) : '—'} />
-      </div>
-    );
+    // in any DB ledger. Fills-based metrics arrive with the qr_etl mirror
+    // (kanban t_b64f7302) — honest pending slots until then.
+    cells = [
+      { label: 'Return', value: '—', big: true, tip: MATRIX_NA.uatPending, sub: 'realized' },
+      { label: 'Open P&L', value: '—', big: true, tip: 'Positions live at the IBKR UAT session — see Execution → UAT' },
+      { label: 'Win rate', value: '—', big: true, tip: MATRIX_NA.uatPending },
+      { label: 'Profit factor', value: '—', big: true, tip: MATRIX_NA.uatPending },
+      { label: 'Sharpe', value: '—', tip: MATRIX_NA.uatPending },
+      { label: 'Max DD', value: '—', tip: MATRIX_NA.uatPending },
+      { label: 'Trades', value: '—', sub: 'fills', tip: MATRIX_NA.uatPending },
+      { label: 'Conviction', value: convictionV },
+      { label: 'Deployed', value: '—', tip: MATRIX_NA.uatPending },
+      { label: 'Evidence', value: '—', tip: MATRIX_NA.uatPending },
+      { label: 'Monitoring', value: 'Rehearsal', tip: 'Orders route to the IBKR UAT paper session — real routing, paper money' },
+      { label: 'Unfilled', value: '—', tip: MATRIX_NA.uatPending },
+    ];
+  } else if (mode === 'live') {
+    const liveActive = s.mode === 'LIVE_TRADING';
+    cells = [
+      { label: 'Return', value: '—', big: true, tip: MATRIX_NA.livePending, sub: 'realized' },
+      { label: 'Open P&L', value: '—', big: true, tip: MATRIX_NA.livePending },
+      { label: 'Win rate', value: '—', big: true, tip: MATRIX_NA.livePending },
+      { label: 'Profit factor', value: '—', big: true, tip: MATRIX_NA.livePending },
+      { label: 'Sharpe', value: '—', tip: MATRIX_NA.livePending },
+      { label: 'Max DD', value: '—', tip: MATRIX_NA.livePending },
+      { label: 'Trades', value: '—', tip: MATRIX_NA.livePending },
+      { label: 'Conviction', value: convictionV },
+      { label: 'Deployed', value: '—', tip: MATRIX_NA.livePending },
+      { label: 'Evidence', value: '—', tip: MATRIX_NA.livePending },
+      { label: 'Monitoring', value: liveActive ? 'Active' : '—', color: liveActive ? 'var(--pnl-pos)' : 'var(--text-muted)' },
+      { label: 'Unfilled', value: '—', tip: MATRIX_NA.livePending },
+    ];
+  } else {
+    // Sim lens: values come from the latest backtest run. returns_oos
+    // semantics differ per strategy (CAGR on some runs, total return on
+    // others) and WR / trade-count bases differ too — disclosed on hover.
+    const oosStart = s._api?.oos_start || null;
+    const oosEnd = s._api?.oos_end || null;
+    const oosWinShort = oosStart && oosEnd ? `${oosStart.slice(0, 7)}→${oosEnd.slice(0, 7)}` : null;
+    const oosTrades = s._api?.trade_count_oos;
+    const btWRn = s.btWR != null ? Number(s.btWR) : null;
+    const wrMixedBase = btWRn != null && oosTrades > 0
+      && Math.abs((btWRn / 100) * oosTrades - Math.round((btWRn / 100) * oosTrades)) > 0.15;
+    const returnTip = `Stored OOS return of the latest backtest run${oosStart && oosEnd ? `, window ${oosStart} → ${oosEnd}` : ''}. Annualization basis differs per strategy (CAGR on some, total return on others) — unit normalization tracked in qr_etl t_fcfe5f4f; compare strategies via the annual bars, not this number alone.`;
+    const wrTip = `Win rate over this strategy's own OOS base (per trade / month / day — set by each run's convention).${wrMixedBase ? ' For this strategy the base is NOT the trade count shown, so WR × trades is not an integer.' : ''} Not directly comparable across strategies.`;
+    const tradesTip = 'OOS trade/event count from the latest backtest run; counting convention (legs vs rebalance events) differs per strategy.';
+    // FORWARD_RESEARCH (FRONTEND SIM PUBLICATION RULE, operator directive
+    // 2026-11-11): no historical backtest exists by frozen design — every
+    // backtest slot stays "—" until forward episodes close; the frozen-spec
+    // detail rides on hover, the accrual start is a permanent sub.
+    const fwd = s._api?.evidence_class === 'FORWARD_RESEARCH' ? (s._api?.forward_research || {}) : null;
+    let fwdTip = null;
+    let fwdSince = null;
+    if (fwd) {
+      const ev = fwd.evaluation_windows || {};
+      const cl = fwd.cost_ledger || {};
+      fwdSince = ev.accrual_start ? `since ${ev.accrual_start}` : null;
+      fwdTip = [
+        fwd.label || 'No historical backtest — forward research simulation',
+        ev.accrual_start ? `accruing since ${ev.accrual_start}` : null,
+        ev.decision_cadence ? String(ev.decision_cadence) : null,
+        ev.first_signal_date ? `first signal ${ev.first_signal_date}` : null,
+        cl.cost_cases_bps_round_trip ? `cost ledgers ${cl.cost_cases_bps_round_trip.join('/')} bps RT` : null,
+        cl.economic_gate_10bps ? String(cl.economic_gate_10bps) : null,
+        ev.promotion_minima ? `promotion minima: ${ev.promotion_minima}` : null,
+        fwd.frozen_spec?.path ? `spec: ${fwd.frozen_spec.path}` : null,
+        fwd.frozen_spec?.sha256 ? `sha256: ${fwd.frozen_spec.sha256}` : null,
+        fwd.frozen_spec?.freeze_manifest ? `freeze manifest: ${fwd.frozen_spec.freeze_manifest}` : null,
+        fwd.evidence_links?.final_package ? `package: ${fwd.evidence_links.final_package}` : null,
+        fwd.evidence_links?.forward_sim_dir ? `forward sim: ${fwd.evidence_links.forward_sim_dir}` : null,
+      ].filter(Boolean).join('\n');
+    }
+    const btPfTip = 'Profit factor of the latest backtest run (gross winning P&L ÷ gross losing P&L over the run).';
+    cells = [
+      { label: 'Return', value: !fwd && s.returns != null ? `${s.returns >= 0 ? '+' : ''}${s.returns}%` : '—', color: fwd || s.returns == null ? undefined : s.returns >= 0 ? 'var(--pnl-pos)' : 'var(--pnl-neg)', big: true, tip: fwd ? fwdTip : returnTip, sub: fwd ? null : oosWinShort ? `BT · OOS ${oosWinShort}` : 'BT' },
+      { label: 'Open P&L', value: '—', big: true, tip: MATRIX_NA.simOpen },
+      { label: 'Win rate', value: !fwd && s.btWR != null ? `${s.btWR}%` : '—', color: fwd || s.btWR == null ? undefined : s.btWR >= 50 ? 'var(--pnl-pos)' : 'var(--pnl-neg)', big: true, tip: fwd ? fwdTip : wrTip },
+      { label: 'Profit factor', value: !fwd && s.btPF != null ? s.btPF : '—', big: true, tip: fwd ? fwdTip : btPfTip },
+      { label: 'Sharpe', value: !fwd && s.sharpe ? s.sharpe.toFixed(2) : '—', tip: fwd ? fwdTip : undefined },
+      { label: 'Max DD', value: !fwd && s.dd != null ? `${s.dd}%` : '—', color: !fwd && s.dd != null ? 'var(--pnl-neg)' : undefined, tip: fwd ? fwdTip : undefined },
+      { label: 'Trades', value: !fwd ? (oosTrades ?? '—') : '—', sub: 'OOS', tip: fwd ? fwdTip : tradesTip },
+      { label: 'Conviction', value: convictionV, tip: fwd ? fwdTip : undefined },
+      { label: 'Deployed', value: '—', tip: MATRIX_NA.simFwd },
+      { label: 'Evidence', value: '—', sub: fwd ? fwdSince : null, tip: fwd ? fwdTip : MATRIX_NA.simFwd },
+      { label: 'Monitoring', value: '—', tip: MATRIX_NA.simFwd },
+      { label: 'Unfilled', value: '—', tip: MATRIX_NA.simFwd },
+    ];
   }
 
-  if (mode === 'live') {
-    return (
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: '8px 8px', padding: '7px 8px', borderRadius: 'var(--radius-md)', background: 'rgba(255,255,255,0.02)' }}>
-        <Metric label="P&L" value="—" big />
-        <Metric label="Profit factor" value="—" big />
-        <Metric label="Win rate" value="—" big />
-        <Metric label="Trades" value="—" />
-        <Metric label="Status" value={liveActive ? 'Active' : '—'} color={liveActive ? 'var(--pnl-pos)' : 'var(--text-muted)'} />
-        <Metric label="Conviction" value={conviction != null ? Number(conviction).toFixed(1) : '—'} />
-      </div>
-    );
-  }
-
-  // FORWARD_RESEARCH (FRONTEND SIM PUBLICATION RULE, operator directive
-  // 2026-11-11): forward-only research sims are admitted with NO historical
-  // backtest (none permitted by the frozen spec) and published to the Sim view
-  // immediately. Every metric stays "—" until forward episodes close; the
-  // frozen-spec hash, cost ledger, and evaluation windows are shown instead.
-  // Never ranked, never promoted from this card.
-  const fwd = mode === 'sim' && s._api?.evidence_class === 'FORWARD_RESEARCH'
-    ? (s._api?.forward_research || {}) : null;
-  if (fwd) {
-    const ev = fwd.evaluation_windows || {};
-    const cl = fwd.cost_ledger || {};
-    const evTip = [
-      fwd.label || 'No historical backtest — forward research simulation',
-      ev.accrual_start ? `accruing since ${ev.accrual_start}` : null,
-      ev.decision_cadence ? String(ev.decision_cadence) : null,
-      ev.first_signal_date ? `first signal ${ev.first_signal_date}` : null,
-      cl.cost_cases_bps_round_trip ? `cost ledgers ${cl.cost_cases_bps_round_trip.join('/')} bps RT` : null,
-      cl.economic_gate_10bps ? String(cl.economic_gate_10bps) : null,
-      ev.promotion_minima ? `promotion minima: ${ev.promotion_minima}` : null,
-      fwd.frozen_spec?.path ? `spec: ${fwd.frozen_spec.path}` : null,
-      fwd.frozen_spec?.sha256 ? `sha256: ${fwd.frozen_spec.sha256}` : null,
-      fwd.frozen_spec?.freeze_manifest ? `freeze manifest: ${fwd.frozen_spec.freeze_manifest}` : null,
-      fwd.evidence_links?.final_package ? `package: ${fwd.evidence_links.final_package}` : null,
-      fwd.evidence_links?.forward_sim_dir ? `forward sim: ${fwd.evidence_links.forward_sim_dir}` : null,
-    ].filter(Boolean).join('\n');
-    return (
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: '8px 8px', padding: '7px 8px', borderRadius: 'var(--radius-md)', background: 'rgba(255,255,255,0.02)' }}>
-        <Metric label="Return" value="—" big tip="No historical backtest exists for this strategy (forward-only by frozen design). Populates when forward episodes close." />
-        <Metric label="Sharpe" value="—" big tip="No backtest — forward accrual only" />
-        <Metric label="Win rate" value="—" big tip="No backtest — forward accrual only" />
-        <Metric label="Max DD" value="—" tip="No backtest — forward accrual only" />
-        <Metric label="Episodes (fwd)" value="—" tip={evTip} sub={ev.accrual_start ? `since ${ev.accrual_start}` : null} />
-        <Metric label="Conviction" value={conviction != null ? Number(conviction).toFixed(1) : '—'} tip={evTip} />
-      </div>
-    );
-  }
-
-  // Sim (backtest/OOS) block. returns_oos semantics differ per strategy (CAGR
-  // on some runs, total return on others) and win-rate / trade-count bases
-  // differ per strategy too (per month/day vs per leg/rebalance event) —
-  // disclose both on tooltips instead of letting the numbers read as
-  // directly comparable. Unit normalization is tracked upstream (qr_etl
-  // t_fcfe5f4f); nothing is re-derived or estimated here.
-  const oosStart = s._api?.oos_start || null;
-  const oosEnd = s._api?.oos_end || null;
-  const oosWinShort = oosStart && oosEnd ? `${oosStart.slice(0, 7)}→${oosEnd.slice(0, 7)}` : null;
-  const oosTrades = s._api?.trade_count_oos;
-  const btWRn = s.btWR != null ? Number(s.btWR) : null;
-  // Non-integer WR×trades proves the WR base is not this trade count.
-  const wrMixedBase = btWRn != null && oosTrades > 0
-    && Math.abs((btWRn / 100) * oosTrades - Math.round((btWRn / 100) * oosTrades)) > 0.15;
-  const returnTip = `Stored OOS return of the latest backtest run${oosStart && oosEnd ? `, window ${oosStart} → ${oosEnd}` : ''}. Annualization basis differs per strategy (CAGR on some, total return on others) — unit normalization tracked in qr_etl t_fcfe5f4f; compare strategies via the annual bars, not this number alone.`;
-  const wrTip = `Win rate over this strategy's own OOS base (per trade / month / day — set by each run's convention).${wrMixedBase ? ' For this strategy the base is NOT the trade count shown, so WR × trades is not an integer.' : ''} Not directly comparable across strategies.`;
-  const tradesTip = 'OOS trade/event count from the latest backtest run; counting convention (legs vs rebalance events) differs per strategy.';
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: '8px 8px', padding: '7px 8px', borderRadius: 'var(--radius-md)', background: 'rgba(255,255,255,0.02)' }}>
-      <Metric label="Return (BT)" value={s.returns != null ? `${s.returns >= 0 ? '+' : ''}${s.returns}%` : '—'} color={s.returns == null ? undefined : s.returns >= 0 ? 'var(--pnl-pos)' : 'var(--pnl-neg)'} big tip={returnTip} sub={oosWinShort ? `OOS ${oosWinShort}` : null} />
-      <Metric label="Sharpe" value={s.sharpe ? s.sharpe.toFixed(2) : '—'} big />
-      <Metric label="Win rate" value={s.btWR != null ? `${s.btWR}%` : '—'} color={s.btWR == null ? undefined : s.btWR >= 50 ? 'var(--pnl-pos)' : 'var(--pnl-neg)'} big tip={wrTip} />
-      <Metric label="Max DD" value={s.dd != null ? `${s.dd}%` : '—'} color="var(--pnl-neg)" />
-      <Metric label="Trades (OOS)" value={s._api?.trade_count_oos ?? '—'} tip={tradesTip} />
-      <Metric label="Conviction" value={conviction != null ? Number(conviction).toFixed(1) : '—'} />
+      {cells.map((c) => {
+        const { onClick, ...m } = c;
+        return onClick
+          ? <div key={c.label} onClick={onClick} style={{ cursor: 'pointer' }}><Metric {...m} /></div>
+          : <Metric key={c.label} {...m} />;
+      })}
+      {skipDetail}
     </div>
   );
 }
