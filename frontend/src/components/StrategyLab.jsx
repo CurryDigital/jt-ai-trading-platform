@@ -152,12 +152,12 @@ const StrategyLab = ({ onOpen }) => {
   const merged = useMemo(() => strategies.map(s => {
     const d = detailsMap[s.id] || {};
     // Lifecycle stage must be derived with the same rule used by the Pipeline
-    // and Performance sub-tabs (stageFor in strategyProfiles.js): golden
-    // requires status='paper' AND execution_mode='PAPER_TRADING'. The feed
-    // view (gold.v_pipeline_ui_feed) computes stage from status alone, which
-    // made this tab show "golden" while Pipeline showed "experimental" for
-    // the same registry row. Prefer the registry-backed details row; fall
-    // back to the feed's stage only when no registry row is available.
+    // and Performance sub-tabs (stageFor in strategyProfiles.js), which now
+    // matches gold.v_pipeline_ui_feed exactly (t_6d678984): stage = evidence
+    // class — 'golden' requires GOLDEN priority + approved_at; paper
+    // monitoring alone no longer inflates a book to 'golden'. Prefer the
+    // registry-backed details row; fall back to the feed's stage only when no
+    // registry row is available.
     const stage = d.id ? stageFor({ ...d, mode: s.mode }) : s.stage;
     return {
       ...d,

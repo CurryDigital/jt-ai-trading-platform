@@ -73,11 +73,14 @@ export function stageFor(row) {
   if (st === 'live' || mode === 'LIVE_TRADING') return 'deployed';
   // Broker rehearsal (IBKR UAT session, paper money) sits between golden and deployed.
   if (mode === 'UAT' || mode === 'PAPER_UAT') return 'uat';
-  // A row marked paper but not actively monitored is staged/approved, not live.
-  if (st === 'paper' && mode === 'PAPER_TRADING') return 'golden';
+  // t_6d678984: stage = evidence class, identical to gold.v_pipeline_ui_feed.
+  // Paper monitoring alone no longer reads as 'golden' — an EXPERIMENTAL book
+  // accruing paper evidence is still experimental evidence. 'golden' requires
+  // GOLDEN priority AND an approval stamp.
   const p = (row.priority || '').toUpperCase();
-  if (p === 'GOLDEN') return 'golden';
-  if (p === 'NEAR_GOLDEN') return 'near_golden';
+  const approved = !!row.approved_at;
+  if (p === 'GOLDEN') return approved ? 'golden' : 'near_golden';
+  if (p === 'NEAR_GOLDEN') return approved ? 'near_golden' : 'experimental';
   return 'experimental';
 }
 function tierFor(row) {

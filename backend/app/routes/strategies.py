@@ -1718,6 +1718,7 @@ def get_pipeline_ui_feed(db: Session = Depends(get_db)):
                    mode, db_status, frequency, agent_source, updated_at,
                    metric_valid_flag, paper_tier, paper_tier_blocker
             FROM gold.v_pipeline_ui_feed
+            ORDER BY lower(name), id
             """,
             {},
             label="route_pipeline_ui_feed",
@@ -2123,7 +2124,13 @@ def get_pipeline_ui_feed(db: Session = Depends(get_db)):
                 "livewr": paper.get("paper_wr"),
                 "livepf": paper.get("paper_pf"),
                 "live_pnl": paper.get("paper_pnl"),
-                "mode": registry_to_api_mode(r.mode),
+                # The view's `mode` column is already API-style
+                # ('SIMULATION'/'PAPER_TRADING'/'LIVE_TRADING') — do NOT run it
+                # through registry_to_api_mode (that map keys on registry values
+                # like 'PAPER' and silently degrades 'PAPER_TRADING' to
+                # 'SIMULATION', which pushed every monitored book into the wrong
+                # UI lane and broke stage derivation downstream, t_6d678984).
+                "mode": r.mode if r.mode in ("SIMULATION", "PAPER_TRADING", "UAT", "LIVE_TRADING") else registry_to_api_mode(r.mode),
                 "db_status": r.db_status,
                 # Registry status detail (CLEANSE-1, t_070590de): authoritative
                 # registry status + operator reason text for PAUSED/PENDING/
